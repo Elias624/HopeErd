@@ -28,3 +28,11 @@ CREATE INDEX IF NOT EXISTS ix_sales_custno_active
 
 CREATE INDEX IF NOT EXISTS ix_salesdetail_prodcode_active
     ON salesdetail (prodcode) WHERE NOT is_deleted;
+
+    -- 3. Quick verification
+SELECT count(*) AS active_customers FROM customer_active;
+SELECT count(*) AS active_products  FROM product_active;
+SELECT indexname FROM pg_indexes
+ WHERE tablename IN ('customer','product','pricehist','sales','salesdetail')
+   AND indexname LIKE 'ix\_%'
+ ORDER BY indexname;
