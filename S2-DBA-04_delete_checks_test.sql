@@ -23,3 +23,33 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     RAISE NOTICE 'PASS 2: product with prices blocked -> %', SQLERRM;
   END;
+
+  -- 3. Product WITH sales lines must be blocked
+  BEGIN
+    UPDATE product SET is_deleted = true WHERE prodcode = 'NB0005';
+    RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='NB0005 was deleted but is on sales';
+  EXCEPTION WHEN raise_exception THEN
+    RAISE NOTICE 'PASS 3: product on sales blocked -> %', SQLERRM;
+  END;
+
+  -- 4. Hard DELETE must be blocked
+  BEGIN
+    DELETE FROM customer WHERE custno = 'C0083';
+    RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='hard delete was allowed';
+  EXCEPTION WHEN raise_exception THEN
+    RAISE NOTICE 'PASS 4: hard delete blocked -> %', SQLERRM;
+  END;
+
+  -- 5. Customer with NO sales: soft delete succeeds and stamp says DELETE
+  UPDATE customer SET is_deleted = true WHERE custno = 'C0083';
+  SELECT stamp INTO v_stamp FROM customer WHERE custno = 'C0083';
+  IF v_stamp NOT LIKE 'DELETE %' THEN
+    RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='bad stamp after delete: '||v_stamp;
+  END IF;
+  RAISE NOTICE 'PASS 5: customer without sales soft-deleted -> %', v_stamp;
+
+  -- 6. It disappears from the active view
+  IF EXISTS (SELECT 1 FROM customer_active WHERE custno = 'C0083') THEN
+    RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='deleted row still in customer_active';
+  END IF;
+  RAISE NOTICE 'PASS 6: hidden from customer_active';
