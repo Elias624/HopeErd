@@ -53,3 +53,23 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='deleted row still in customer_active';
   END IF;
   RAISE NOTICE 'PASS 6: hidden from customer_active';
+
+  -- 7. Restore works and stamp says RESTORE
+  UPDATE customer SET is_deleted = false WHERE custno = 'C0083';
+  SELECT stamp INTO v_stamp FROM customer WHERE custno = 'C0083';
+  IF v_stamp NOT LIKE 'RESTORE %' THEN
+    RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='bad stamp after restore: '||v_stamp;
+  END IF;
+  RAISE NOTICE 'PASS 7: restored -> %', v_stamp;
+
+  -- 8. Product with no prices and no sales: delete + restore
+  UPDATE product SET is_deleted = true  WHERE prodcode = 'ZZ0001';
+  UPDATE product SET is_deleted = false WHERE prodcode = 'ZZ0001';
+  RAISE NOTICE 'PASS 8: product without children deleted and restored';
+END $$;
+
+-- 9. Audit trail for the happy path (expect ADD/DELETE/RESTORE for C0083)
+SELECT audit_id, table_name, action, record_key, action_by
+  FROM audit_log
+ WHERE record_key IN ('C0083','ZZ0001')
+ ORDER BY audit_id;
