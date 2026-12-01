@@ -23,3 +23,10 @@ INSERT INTO pricehist (effdate, prodcode, unitprice) VALUES
   ('2026-01-01', 'ZZ0002', 28.00),
   ('2026-10-01', 'ZZ0002', 31.50)
 ON CONFLICT (effdate, prodcode) DO NOTHING;
+
+-- Checks
+SELECT price_as_of('ZZ0002', '2026-06-01') AS before_change,   -- 28.00
+       price_as_of('ZZ0002', '2026-11-01') AS after_change,    -- 31.50
+       price_as_of('ZZ0001', current_date) AS no_price;        -- NULL
+
+SELECT * FROM product_current_price WHERE prodcode LIKE 'ZZ%';
