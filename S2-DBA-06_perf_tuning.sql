@@ -51,3 +51,16 @@ SELECT custno, custname FROM perf_customer
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT custno, custname FROM perf_customer
  WHERE NOT is_deleted AND lower(custname) LIKE 'cust 0a%'; -- expect Index/Bitmap scan on prefix
+
+ -- ===== Apply to the REAL table (small, but keeps the app search fast later) =====
+CREATE INDEX IF NOT EXISTS ix_customer_name_trgm
+    ON customer USING gin (custname gin_trgm_ops) WHERE NOT is_deleted;
+CREATE INDEX IF NOT EXISTS ix_product_desc_trgm
+    ON product USING gin (description gin_trgm_ops) WHERE NOT is_deleted;
+
+-- Price lookup plan (should use ix_pricehist_prod_eff from task 01)
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT price_as_of('PC0001', '2010-07-12');
+
+-- ===== Cleanup =====
+DROP TABLE perf_customer;
