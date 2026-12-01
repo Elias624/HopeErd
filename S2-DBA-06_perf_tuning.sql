@@ -21,3 +21,33 @@ SELECT 'P' || lpad(i::text, 7, '0'),
        (ARRAY['COD','30D','45D'])[1 + i % 3],
        (i % 20 = 0)                         -- 5% soft-deleted
 FROM generate_series(1, 100000) i;
+
+ANALYZE perf_customer;
+
+-- ===== BEFORE: no search index =====
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT custno, custname FROM perf_customer
+ WHERE NOT is_deleted AND custname ILIKE '%abc%';
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT custno, custname FROM perf_customer
+ WHERE NOT is_deleted AND lower(custname) LIKE 'cust 0a%';
+
+-- ===== Index 1: prefix search ("starts with") =====
+CREATE INDEX ix_perf_name_prefix
+    ON perf_customer (lower(custname) text_pattern_ops) WHERE NOT is_deleted;
+
+-- ===== Index 2: contains search (ILIKE '%text%') =====
+CREATE INDEX ix_perf_name_trgm
+    ON perf_customer USING gin (custname gin_trgm_ops) WHERE NOT is_deleted;
+
+ANALYZE perf_customer;
+
+-- ===== AFTER =====
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT custno, custname FROM perf_customer
+ WHERE NOT is_deleted AND custname ILIKE '%abc%';          -- expect Bitmap Index Scan on trgm
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT custno, custname FROM perf_customer
+ WHERE NOT is_deleted AND lower(custname) LIKE 'cust 0a%'; -- expect Index/Bitmap scan on prefix
