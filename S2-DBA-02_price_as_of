@@ -1,0 +1,21 @@
+-- S2-DBA-02  Query: current price as of a given date
+-- Price in force = latest active pricehist row with effdate <= the date.
+-- Returns NULL when the product has no price yet (the "—" in the Product screen).
+
+CREATE OR REPLACE FUNCTION price_as_of(p_prod TEXT, p_date DATE DEFAULT current_date)
+RETURNS NUMERIC
+LANGUAGE sql STABLE AS $$
+    SELECT unitprice
+      FROM pricehist
+     WHERE prodcode = p_prod
+       AND effdate <= p_date
+       AND NOT is_deleted
+     ORDER BY effdate DESC
+     LIMIT 1;
+$$;
+
+-- Product master list with current price (matches Figure 11 / Figure 29)
+CREATE OR REPLACE VIEW product_current_price AS
+SELECT p.prodcode, p.description, p.unit,
+       price_as_of(p.prodcode, current_date) AS current_price
+  FROM product_active p;
