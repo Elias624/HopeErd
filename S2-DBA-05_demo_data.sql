@@ -4,7 +4,7 @@
 
 -- Customer with NO sales: used to demo a successful soft delete
 INSERT INTO customer (custno, custname, address, payterm)
-VALUES ('C0083', 'Demo Customer NoSales', '1 Demo St, Quezon City, PH', 'COD')
+VALUES ('C0083', 'Demo Cust NoSales', '1 Demo St, Quezon City, PH', 'COD')
 ON CONFLICT (custno) DO NOTHING;
 
 -- Customer who has sales (already exists: C0001) -> demo of a BLOCKED delete.
