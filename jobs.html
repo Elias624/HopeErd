@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jobs · Hope, Inc. ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="jobs.css">
+</head>
+<body class="app">
+  <aside class="sidebar">
+    <a class="brand light" href="index.html#dashboard"><span class="logo">H</span> Hope, Inc. ERP</a>
+    <small>MODULES</small>
+    <a href="index.html#dashboard">Dashboard</a>
+    <a href="customers.html">Customers</a>
+    <a href="products.html">Products</a>
+    <a href="departments.html">Human Resources</a>
+    <a class="soon">Sales</a>
+    <a class="soon">Reports</a>
+    <small>ADMINISTRATION</small>
+    <a class="soon">User Management</a>
+    <em>Prototype · sample data</em>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div><small id="crumb">Departments</small><b id="pageTitle">Jobs</b></div>
+      <div class="who"><span class="role" id="role"></span> <span id="uname"></span> <button class="btn btn-light" id="out">Sign out</button></div>
+    </header>
+
+    <main>
+      <div class="toast" id="toast" role="status"></div>
+
+      <section id="listView">
+        <div class="head">
+          <div>
+            <h2>Human Resources</h2>
+            <p class="sub">Manage your people, departments, and roles in one place</p>
+          </div>
+          <a class="btn btn-dark admin-only" href="#add">+ Add Job</a>
+        </div>
+        <nav class="hr-tabs" aria-label="Human Resources sections">
+          <a class="hr-tab" href="employees.html">Employees</a>
+          <a class="hr-tab" href="departments.html">Departments</a>
+          <a class="hr-tab active" href="jobs.html">Jobs</a>
+          <span class="hr-tab disabled">Jobs History</span>
+        </nav>
+        <div class="filters">
+          <input id="q" type="text" placeholder="Search job title, code or department…">
+          <select id="fDepartment"><option value="All">Department: All</option></select>
+          <select id="fStatus"><option value="All">Status: All</option><option value="Active">Status: Active</option><option value="Inactive">Status: Inactive</option></select>
+          <select id="fSort"><option value="az">Sort: Title A–Z</option><option value="za">Sort: Title Z–A</option><option value="no">Sort: Job No</option></select>
+        </div>
+        <p class="count"><span id="countText"></span> <button class="link-btn" id="clear">Clear filters</button></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Job No</th><th>Job title</th><th>Department</th><th>Employment type</th><th>Salary range</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="empty" hidden><b id="emptyTitle">No jobs found</b><p>Try a different search or clear the filters.</p></div>
+      </section>
+
+      <section id="detailView" hidden></section>
+
+      <section id="formView" hidden>
+        <h2 id="formTitle"></h2>
+        <p class="sub" id="formSub"></p>
+        <form id="jobForm" class="panel" novalidate>
+          <p class="error summary" id="summary"></p>
+          <h3>Job information</h3>
+          <label>Job no.</label>
+          <input id="fNo" type="text" disabled>
+          <small class="hint" id="noHint"></small>
+          <label for="fTitle">Job title *</label>
+          <input id="fTitle" type="text" placeholder="Enter job title">
+          <p class="error" id="titleErr"></p>
+          <div class="two">
+            <div>
+              <label for="fDepartmentForm">Department *</label>
+              <select id="fDepartmentForm"><option value="">Select department</option></select>
+              <p class="error" id="departmentErr"></p>
+            </div>
+            <div>
+              <label for="fType">Employment type *</label>
+              <select id="fType">
+                <option value="">Select type</option>
+                <option>Full-time</option>
+                <option>Part-time</option>
+                <option>Contract</option>
+                <option>Temporary</option>
+                <option>Internship</option>
+              </select>
+              <p class="error" id="typeErr"></p>
+            </div>
+          </div>
+          <h3>Salary range</h3>
+          <div class="two">
+            <div><label for="fMinSalary">Minimum (USD)</label><input id="fMinSalary" type="number" min="0" step="100" placeholder="0"></div>
+            <div><label for="fMaxSalary">Maximum (USD)</label><input id="fMaxSalary" type="number" min="0" step="100" placeholder="0"></div>
+          </div>
+          <p class="error" id="salaryErr"></p>
+          <label for="fDesc">Job description</label>
+          <textarea id="fDesc" rows="5" placeholder="Responsibilities, qualifications and duties"></textarea>
+          <h3>Job status</h3>
+          <small class="hint">Inactive jobs are hidden from standard users.</small>
+          <select id="fStat"><option>Active</option><option>Inactive</option></select>
+          <div class="actions">
+            <button class="btn btn-dark" type="submit">Save job</button>
+            <a class="btn btn-light" href="#list">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="jobs.js"></script>
+</body>
+</html>
