@@ -46,3 +46,18 @@
     background: #f8fafc;
     text-align: left;
 }
+
+.employee-form input[type="date"] {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    font: inherit;
+    background: #fff;
+}
+
+.employee-form input[type="date"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, .18);
+}
