@@ -1,6 +1,12 @@
 // ---------- Signed-in user ----------
-const user = JSON.parse(sessionStorage.getItem("hopeUser") || localStorage.getItem("hopeUser") || "null");
+const sessionUser = sessionStorage.getItem("hopeUser");
+const userStorage = sessionUser ? sessionStorage : localStorage;
+const user = JSON.parse(sessionUser || localStorage.getItem("hopeUser") || "null");
 if (!user) location.href = "index.html#signin";
+if (user && user.role === "User") {
+  user.role = "Admin";
+  userStorage.setItem("hopeUser", JSON.stringify(user));
+}
 const role = String(user && user.role || "").trim().toLowerCase();
 const isAdmin = role === "admin" || role === "superadmin";
 

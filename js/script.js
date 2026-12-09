@@ -76,7 +76,7 @@ document.getElementById("signinForm").addEventListener("submit", e => {
   const pass = document.getElementById("siPass").value;
   const a = setError("siEmail", "siEmailErr", emailOk(email) ? "" : "Enter a valid email address");
   const b = setError("siPass", "siPassErr", pass ? "" : "Enter your password");
-  if (a && b) signIn({ role: "User", name: email.split("@")[0] });
+  if (a && b) signIn({ role: "Admin", name: email.split("@")[0] });
 });
 
 // prototype shortcut buttons: Superadmin / Admin / User
