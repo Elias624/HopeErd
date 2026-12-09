@@ -56,13 +56,13 @@
           <label for="q">Search Employees</label>
           <div class="filters">
             <input id="q" type="text" placeholder="Search employee name or number…">
-            <select id="fStatus"><option value="All">Status: All</option><option value="Active">Status: Active</option><option value="Inactive">Status: Inactive</option></select>
+            <select id="fStatus"><option value="All">Status: All</option><option value="Active">Status: Active</option><option value="Inactive">Status: Inactive</option><option value="Deleted">Status: Deleted</option></select>
             <select id="fSort"><option value="az">Sort: Name A–Z</option><option value="za">Sort: Name Z–A</option><option value="no">Sort: Employee No</option><option value="hire">Sort: Hire Date (newest)</option></select>
           </div>
           <p class="count"><span id="countText"></span> <button class="link-btn" id="clear">Clear filters</button></p>
           <div class="table-wrap">
             <table class="employee-table">
-              <thead><tr><th>Employee No</th><th>Employee name</th><th>Gender</th><th>Hire date</th><th>Status</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Employee No</th><th>Employee name</th><th>Gender</th><th>Hire date</th><th>Separation date</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody id="rows"></tbody>
             </table>
           </div>
@@ -102,7 +102,8 @@
           </div>
           <label for="fSeparation">Separation date</label>
           <input id="fSeparation" type="date">
-          <small class="hint">Leave blank for an active employee.</small>
+          <p class="error" id="separationErr"></p>
+          <small class="hint">Leave blank for an active employee. A separation date marks the employee Inactive.</small>
           <div class="actions">
             <button class="btn btn-dark" type="submit">Save employee</button>
             <a class="btn btn-light" href="#list">Cancel</a>

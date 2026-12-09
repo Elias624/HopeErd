@@ -65,7 +65,7 @@ window.addEventListener("hashchange", route);
 
 function showList() {
   $("listView").hidden = false;
-  $("crumb").textContent = "Departments";
+  $("crumb").textContent = "Human Resources";
   $("pageTitle").textContent = "Jobs";
   updateDepartmentOptions();
 
@@ -112,7 +112,7 @@ $("clear").onclick = () => {
 
 function showDetail(j) {
   $("detailView").hidden = false;
-  $("crumb").textContent = `Departments › ${j.no}`;
+  $("crumb").textContent = `Human Resources › Jobs › ${j.no}`;
   $("pageTitle").textContent = "Job Details";
   $("detailView").innerHTML = `
     <a class="back" href="#list">← Back to jobs</a>
@@ -153,7 +153,7 @@ function showForm(j) {
   editing = j;
   $("formView").hidden = false;
   const nextNo = "J-" + String(Math.max(0, ...jobs.map(x => +x.no.slice(2))) + 1).padStart(3, "0");
-  $("crumb").textContent = j ? `Departments › Edit ${j.no}` : "Departments › Add Job";
+  $("crumb").textContent = j ? `Human Resources › Jobs › Edit ${j.no}` : "Human Resources › Add Job";
   $("pageTitle").textContent = j ? "Edit Job" : "Add Job";
   $("formTitle").textContent = j ? "Edit Job" : "Add Job";
   $("formSub").textContent = j ? `${j.no} · ${j.title} · Update the details below.` : "Enter job details. Fields marked * are required.";

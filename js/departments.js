@@ -71,7 +71,7 @@ function nextDepartmentNo() {
 
 function showList() {
   $("listView").hidden = false;
-  $("crumb").textContent = "Departments";
+  $("crumb").textContent = "Human Resources";
   $("pageTitle").textContent = "Departments";
   updateLocations();
 
@@ -118,7 +118,7 @@ $("clear").onclick = () => {
 
 function showDetail(d) {
   $("detailView").hidden = false;
-  $("crumb").textContent = `Departments › ${d.no}`;
+  $("crumb").textContent = `Human Resources › Departments › ${d.no}`;
   $("pageTitle").textContent = "Department Details";
   $("detailView").innerHTML = `
     <a class="back" href="#list">← Back to departments</a>
@@ -158,7 +158,7 @@ function showForm(d) {
   editing = d;
   $("formView").hidden = false;
   const nextNo = nextDepartmentNo();
-  $("crumb").textContent = d ? `Departments › Edit ${d.no}` : "Departments › Add Department";
+  $("crumb").textContent = d ? `Human Resources › Departments › Edit ${d.no}` : "Human Resources › Add Department";
   $("pageTitle").textContent = d ? "Edit Department" : "Add Department";
   $("formTitle").textContent = d ? "Edit Department" : "Add Department";
   $("formSub").textContent = d ? `${d.no} · ${d.name} · Update the details below.` : "Enter department details. Fields marked * are required.";

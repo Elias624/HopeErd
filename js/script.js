@@ -76,12 +76,16 @@ document.getElementById("signinForm").addEventListener("submit", e => {
   const pass = document.getElementById("siPass").value;
   const a = setError("siEmail", "siEmailErr", emailOk(email) ? "" : "Enter a valid email address");
   const b = setError("siPass", "siPassErr", pass ? "" : "Enter your password");
-  if (a && b) signIn({ role: "Admin", name: email.split("@")[0] });
+  if (a && b) signIn({ role: "Admin", name: email.split("@")[0], rights: ["JOBHIST_VIEW"] });
 });
 
 // prototype shortcut buttons: Superadmin / Admin / User
 document.querySelectorAll(".chip").forEach(chip => {
-  chip.addEventListener("click", () => signIn({ role: chip.dataset.role, name: chip.dataset.name }));
+  chip.addEventListener("click", () => {
+    const demoUser = { role: chip.dataset.role, name: chip.dataset.name };
+    if (demoUser.role === "Admin") demoUser.rights = ["JOBHIST_VIEW"];
+    signIn(demoUser);
+  });
 });
 
 // ---------- Register ----------
