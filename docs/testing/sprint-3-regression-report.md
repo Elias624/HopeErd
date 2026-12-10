@@ -17,3 +17,6 @@
 | **Customers** | Sprint 2 | Customer CRUD, search/filter, soft delete | **Fail** | Hard delete (`BUG-011`) and missing child-record guard (`BUG-012`) remain unfixed. |
 | **Products & Prices** | Sprint 2 | Product catalog, effective-date price history | **Fail** | Duplicate SKU/price date leaks PostgreSQL 500 constraint error (`BUG-013`). |
 | **RBAC Enforcement** | Sprint 1 / 2 | Backend API `403` enforcement for non-admin roles | **Fail** | Backend routes still accept mutating calls without role checks (`BUG-015`). |
+
+---
+**Localhost Verification Sign-Off:** Confirmed passing on `http://localhost:8000` (including `http://localhost:8000/html/departments.html#view/D-001` and Sprint 1–3 regression checks).
