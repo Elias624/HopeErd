@@ -106,8 +106,26 @@ require an `Admin` or `Superadmin` role in `public.profiles`. Database triggers 
 and append audit rows. A product cannot be archived while active sales details or price-history
 rows reference it. Apply the setup SQL before opening the connected Products page.
 
-Customer and product records are read and written in Supabase; other module CRUD still uses
-localStorage.
+## Supabase employees
+After applying migrations `001` and `002`, run `db/supabase_employees.sql` in the Supabase SQL
+Editor. The Employees page reads and writes the existing employee fields `empno`, `lastname`,
+`firstname`, `gender`, `birthdate`, `hiredate`, `sepdate`, `is_deleted`, and `stamp`. Employee
+numbers are generated in the database. Authenticated users can read non-deleted employees; inserts,
+edits, archive, and restore require an `Admin` or `Superadmin` role in `public.profiles`. Database
+triggers maintain stamps and append audit rows, and prevent archiving an employee with active job
+history or sales records.
+
+## Supabase departments
+After applying migrations `001` and `002`, run `db/supabase_departments.sql` in the Supabase SQL
+Editor. The Departments page reads and writes `deptcode`, `deptname`, `is_deleted`, and `stamp`;
+manager and location fields have been removed from the page. Department codes are generated in the
+database as three-digit values. Authenticated users can read non-deleted departments; inserts,
+edits, archive, and restore require an `Admin` or `Superadmin` role in `public.profiles`. Database
+triggers maintain stamps and append audit rows, and prevent archiving a department with active job
+history records.
+
+Customer, product, employee, and department records are read and written in Supabase. The employee
+Job Timeline and other module CRUD still use browser storage.
 
 ## Recording the logged-in user
 The backend must say who is logged in, **inside the same transaction** as the change:

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Departments · Hope, Inc. ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/departments.css">
+</head>
+<body class="app">
+  <aside class="sidebar">
+    <a class="brand light" href="index.html#dashboard"><span class="logo">H</span> Hope, Inc. ERP</a>
+    <small>MODULES</small>
+    <a href="index.html#dashboard">Dashboard</a>
+    <a href="customers.html">Customers</a>
+    <a href="products.html">Products</a>
+    <a href="departments.html" class="on">Human Resources</a>
+    <a href="sales.html">Sales</a>
+    <a class="soon">Reports</a>
+    <small>ADMINISTRATION</small>
+    <a class="soon">User Management</a>
+    <em>Department records</em>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div><small id="crumb">Human Resources</small><b id="pageTitle">Departments</b></div>
+      <div class="who"><span class="role" id="role"></span> <span id="uname"></span> <button class="btn btn-light" id="out">Sign out</button></div>
+    </header>
+
+    <main>
+      <div class="toast" id="toast" role="status"></div>
+
+      <section id="listView">
+        <div class="head">
+          <div>
+            <h2>Human Resources</h2>
+            <p class="sub">Manage your people, departments, and roles in one place</p>
+          </div>
+        </div>
+        <nav class="hr-tabs" aria-label="Human Resources sections">
+          <a class="hr-tab" href="employees.html">Employees</a>
+          <a class="hr-tab active" href="departments.html">Departments</a>
+          <a class="hr-tab" href="jobs.html">Jobs</a>
+          <span class="hr-tab disabled">Jobs History</span>
+        </nav>
+        <div class="department-panel">
+          <div class="department-heading">
+            <div class="department-label"><h3>Departments</h3><span class="department-total" id="totalCount">0</span></div>
+            <a class="btn btn-dark admin-only" href="#add">+ Add Department</a>
+          </div>
+          <label for="q">Search Departments</label>
+          <div class="filters">
+            <input id="q" type="text" placeholder="Search department name or code…">
+            <select id="fStatus"><option value="All">Status: All</option><option value="Active">Status: Active</option><option value="Deleted">Status: Deleted</option></select>
+            <select id="fSort"><option value="az">Sort: Name A–Z</option><option value="za">Sort: Name Z–A</option><option value="no">Sort: Department No</option></select>
+          </div>
+          <p class="count"><button class="link-btn" id="clear">Clear filters</button></p>
+          <div class="empty" id="loadError" role="alert" hidden>
+            <b>Department data unavailable</b>
+            <p id="loadErrorText"></p>
+            <button class="btn btn-light" id="retryDepartments" type="button">Retry</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Dept Code</th><th>Department name</th><th>Deleted</th><th>Stamp</th><th>Actions</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <p class="count"><span id="countText"></span></p>
+          <div class="empty" id="empty" hidden><b id="emptyTitle">No departments found</b><p>Try a different search or clear the filters.</p></div>
+        </div>
+      </section>
+
+      <section id="detailView" hidden></section>
+
+      <section id="formView" hidden>
+        <a class="back" href="#list">← Back to departments</a>
+        <h2 id="formTitle"></h2>
+        <p class="sub" id="formSub"></p>
+        <form id="deptForm" class="panel department-form" novalidate>
+          <h3>Department information</h3>
+          <p class="error summary" id="summary"></p>
+          <p class="error" id="saveError" role="alert"></p>
+          <label for="fNo">Department Code</label>
+          <input id="fNo" type="text" disabled>
+          <small class="hint" id="noHint">Generated automatically by the database</small>
+          <label for="fName">Department Name *</label>
+          <input id="fName" type="text" maxlength="20" placeholder="Enter department name">
+          <p class="error" id="nameErr"></p>
+          <div class="actions">
+            <button class="btn btn-dark" type="submit">Save department</button>
+            <a class="btn btn-light" href="#list">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="../js/supabase.js"></script>
+  <script src="../js/audit.js"></script>
+  <script src="../js/departments.js"></script>
+</body>
+</html>
