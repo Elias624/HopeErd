@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jobs · Hope, Inc. ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/jobs.css">
+</head>
+<body class="app">
+  <aside class="sidebar">
+    <a class="brand light" href="index.html#dashboard"><span class="logo">H</span> Hope, Inc. ERP</a>
+    <small>MODULES</small>
+    <a href="index.html#dashboard">Dashboard</a>
+    <a href="customers.html">Customers</a>
+    <a href="products.html">Products</a>
+    <a href="departments.html">Human Resources</a>
+    <a href="sales.html">Sales</a>
+    <a class="soon">Reports</a>
+    <small>ADMINISTRATION</small>
+    <a class="soon">User Management</a>
+    <em>Job records</em>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div><small id="crumb">Human Resources</small><b id="pageTitle">Jobs</b></div>
+      <div class="who"><span class="role" id="role"></span> <span id="uname"></span> <button class="btn btn-light" id="out">Sign out</button></div>
+    </header>
+
+    <main>
+      <div class="toast" id="toast" role="status"></div>
+
+      <section id="listView">
+        <div class="head">
+          <div>
+            <h2>Human Resources</h2>
+            <p class="sub">Manage your people, departments, and roles in one place</p>
+          </div>
+        </div>
+        <nav class="hr-tabs" aria-label="Human Resources sections">
+          <a class="hr-tab" href="employees.html">Employees</a>
+          <a class="hr-tab" href="departments.html">Departments</a>
+          <a class="hr-tab active" href="jobs.html">Jobs</a>
+          <span class="hr-tab disabled">Jobs History</span>
+        </nav>
+        <div class="department-panel">
+          <div class="department-heading">
+            <div class="department-label"><h3>Jobs</h3></div>
+            <a class="btn btn-dark admin-only" href="#add">+ Add Job</a>
+          </div>
+          <label for="q">Search Jobs</label>
+          <div class="filters">
+            <input id="q" type="text" placeholder="Search job description or code…">
+            <select id="fStatus"><option value="All">Status: All</option><option value="Active">Status: Active</option><option value="Deleted">Status: Deleted</option></select>
+            <select id="fSort"><option value="az">Sort: Title A–Z</option><option value="za">Sort: Title Z–A</option><option value="no">Sort: Job No</option></select>
+          </div>
+          <p class="count"><span id="countText"></span> <button class="link-btn" id="clear">Clear filters</button></p>
+          <div class="empty" id="loadError" role="alert" hidden>
+            <b>Job data unavailable</b>
+            <p id="loadErrorText"></p>
+            <button class="btn btn-light" id="retryJobs" type="button">Retry</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Job Code</th><th>Job description</th><th>Deleted</th><th>Stamp</th><th>Actions</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="empty" id="empty" hidden><b id="emptyTitle">No jobs found</b><p>Try a different search or clear the filters.</p></div>
+        </div>
+      </section>
+
+      <section id="detailView" hidden></section>
+
+      <section id="formView" hidden>
+        <h2 id="formTitle"></h2>
+        <p class="sub" id="formSub"></p>
+        <form id="jobForm" class="panel" novalidate>
+          <p class="error summary" id="summary"></p>
+          <p class="error" id="saveError" role="alert"></p>
+          <h3>Job information</h3>
+          <label>Job code</label>
+          <input id="fNo" type="text" disabled>
+          <small class="hint" id="noHint"></small>
+          <label for="fTitle">Job description *</label>
+          <input id="fTitle" type="text" maxlength="20" placeholder="Enter job description">
+          <p class="error" id="titleErr"></p>
+          <div class="actions">
+            <button class="btn btn-dark" type="submit">Save job</button>
+            <a class="btn btn-light" href="#list">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="../js/supabase.js"></script>
+  <script src="../js/audit.js"></script>
+  <script src="../js/jobs.js"></script>
+</body>
+</html>

@@ -124,8 +124,17 @@ edits, archive, and restore require an `Admin` or `Superadmin` role in `public.p
 triggers maintain stamps and append audit rows, and prevent archiving a department with active job
 history records.
 
-Customer, product, employee, and department records are read and written in Supabase. The employee
-Job Timeline and other module CRUD still use browser storage.
+## Supabase jobs
+After applying migrations `001` and `002`, run `db/supabase_jobs.sql` in the Supabase SQL Editor.
+The Jobs page reads and writes `jobcode`, `jobdesc`, `is_deleted`, and `stamp`; department,
+employment type, salary, and extra description fields have been removed. Job codes are generated
+in the database as `J001` through `J999`. Authenticated users can read non-deleted jobs; inserts,
+edits, archive, and restore require an `Admin` or `Superadmin` role in `public.profiles`. Database
+triggers maintain stamps and append audit rows, and prevent archiving a job with active job-history
+records.
+
+Customer, product, employee, department, and job records are read and written in Supabase. The
+employee Job Timeline and other module CRUD still use browser storage.
 
 ## Recording the logged-in user
 The backend must say who is logged in, **inside the same transaction** as the change:
