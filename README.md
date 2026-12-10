@@ -59,7 +59,9 @@ python run_migrations.py --test
 (`005` runs before the seed on purpose, so password hashes are never copied into `audit_log`.)
 
 ## Superadmin accounts
-Migration 006 creates one superadmin per team member, each with the temporary password
+Migration 006 creates one Superadmin profile per team member with a random, unusable password
+hash. Create or invite the matching user in Supabase Auth and link its Auth user ID as described
+below; there is no shared default password.
 
 
 ## Soft delete and the audit trail
@@ -70,10 +72,25 @@ Migration 006 creates one superadmin per team member, each with the temporary pa
 - Use `<table>_active` views (for example `customer_active`) to see only non-deleted rows.
 
 ## Browser prototype audit viewer
-The static UI also includes an **Audit Log** page for Superadmin. Sign in through the prototype
-login and open **Audit Log** from the dashboard or a module sidebar. Its browser-side events are
-stored in localStorage under `hopeAuditLog`; they are separate from PostgreSQL's `audit_log`.
-This is prototype-only access control and storage, not a secure production audit system.
+The static UI also includes an **Audit Log** page for Superadmin. Sign in through Supabase Auth
+and open **Audit Log** from the dashboard or a module sidebar. Its browser-side events are stored
+in localStorage under `hopeAuditLog`; they are separate from PostgreSQL's `audit_log`. This is
+prototype-only logging and storage, not a secure production audit system.
+
+## Supabase browser client
+The static pages load `js/supabase.js`, which exposes `window.HopeSupabase`. The sign-in page
+uses Supabase Auth email/password login and reads the signed-in user's Hope ERP role and rights
+through `get_my_app_profile()`. Run `db/supabase_auth_profile.sql` in the
+Supabase SQL Editor, disable public sign-ups, invite each user under **Authentication → Users**,
+then link each confirmed Auth user to the existing `app_user` row with the SQL example at the
+bottom of that file. Login requires an active, unblocked `app_user` account with a matching
+linked Auth user. Existing `app_user.password_hash` values are not Supabase Auth passwords.
+
+The browser uses the project's publishable key, which is intended to be public. Never put a
+`service_role` or secret key in browser code. The profile RPC runs with restricted privileges;
+it does not grant direct table access to `anon`. The existing module CRUD still uses localStorage
+and is not yet synced to Supabase. Add the app URL to Supabase Auth's allowed redirect URLs for
+password-reset links to work.
 
 ## Recording the logged-in user
 The backend must say who is logged in, **inside the same transaction** as the change:
