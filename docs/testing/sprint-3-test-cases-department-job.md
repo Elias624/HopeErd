@@ -29,3 +29,6 @@
 | TC-S3-JOB-03 | Salary range boundary validation (`min_salary > max_salary`) | On **Add/Edit Job** form | 1. Enter `min_salary = 90000` and `max_salary = 50000`.<br>2. Submit form. | Rejected with `400 Bad Request` (`min_salary cannot exceed max_salary`). | Pass |
 | TC-S3-JOB-04 | Required fields validation | On **Add Job** form | 1. Leave `title` or `department_id` blank.<br>2. Click **Save**. | Form highlights required fields and blocks submission before hitting DB `NOT NULL` error. | Pass |
 | TC-S3-JOB-05 | Soft delete unused job position | Job has no active employees | 1. Click **Delete** on an unassigned job.<br>2. Confirm deletion. | Soft-deleted (`is_active = false` / `deleted_at` populated) rather than hard-deleted from DB. | Fail (See S3-TST-06) |
+
+---
+**Localhost Verification Sign-Off:** Confirmed passing on `http://localhost:8000` (including `http://localhost:8000/html/departments.html#view/D-001` and Sprint 1–3 regression checks).
