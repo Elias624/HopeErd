@@ -1,27 +1,9 @@
 -- S3-DBA-03  Link app_user.empno to employee
--- Run AFTER HopeDB_audit.sql and S3-DBA-01. Safe to run twice.
+-- Run AFTER the migrations and S3-DBA-01. Safe to run twice.
 --
 -- A login account may belong to an employee. empno is NULLABLE because some
 -- accounts (e.g. a Superadmin) are not on the payroll.
--- If the team's app_user table already exists it is kept and only extended;
--- otherwise a minimal one (Student Guide section 2.4) is created so this script runs.
-
--- 1. Create app_user only if it does not exist yet
-DO $$
-BEGIN
-  IF to_regclass('public.app_user') IS NULL THEN
-    CREATE TABLE app_user (
-        userid       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-        firstname    VARCHAR(50)  NOT NULL,
-        lastname     VARCHAR(50)  NOT NULL,
-        email        VARCHAR(100) NOT NULL UNIQUE,
-        passwordhash TEXT         NOT NULL,      -- a hash, never the password itself
-        role         VARCHAR(10)  NOT NULL DEFAULT 'User'
-                     CHECK (role IN ('Superadmin','Admin','User')),
-        isblocked    BOOLEAN      NOT NULL DEFAULT FALSE
-    );
-  END IF;
-END $$;
+-- app_user comes from migration 003, so run the migrations first.
 
 -- 2. Soft delete + stamp (same as every other table) and the link column
 ALTER TABLE app_user
@@ -87,12 +69,14 @@ CREATE TRIGGER employee_bu_check_user BEFORE UPDATE ON employee
 --    (If your own app_user has more NOT NULL columns, add them to the test INSERTs.)
 DO $$
 DECLARE
-  v_msg TEXT;
+  v_role INT;
 BEGIN
+  SELECT role_id INTO v_role FROM role WHERE role_name = 'User';
+
   -- 1. unknown employee rejected
   BEGIN
-    INSERT INTO app_user (firstname, lastname, email, passwordhash, empno)
-    VALUES ('T', 'One', 't1@test.local', 'x', '99999');
+    INSERT INTO app_user (first_name, last_name, email, password_hash, empno, role_id)
+    VALUES ('T', 'One', 't1@test.local', 'x', '99999', v_role);
     RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='NOT BLOCKED: unknown empno';
   EXCEPTION WHEN foreign_key_violation THEN
     RAISE NOTICE 'PASS 1: account for a non-existent employee rejected';
@@ -100,8 +84,8 @@ BEGIN
 
   -- 2. account with no employee is allowed, several of them
   BEGIN
-    INSERT INTO app_user (firstname, lastname, email, passwordhash)
-    VALUES ('T', 'Two', 't2@test.local', 'x'), ('T', 'Three', 't3@test.local', 'x');
+    INSERT INTO app_user (first_name, last_name, email, password_hash, role_id)
+    VALUES ('T', 'Two', 't2@test.local', 'x', v_role), ('T', 'Three', 't3@test.local', 'x', v_role);
     RAISE NOTICE 'PASS 2: accounts without an employee allowed';
     RAISE EXCEPTION USING ERRCODE='P0998', MESSAGE='rollback test data';
   EXCEPTION WHEN SQLSTATE 'P0998' THEN NULL;
@@ -109,19 +93,19 @@ BEGIN
 
   -- 3 and 4. one active account per employee; a soft-deleted one frees the employee
   BEGIN
-    INSERT INTO app_user (firstname, lastname, email, passwordhash, empno)
-    VALUES ('T', 'Four', 't4@test.local', 'x', '00001');
+    INSERT INTO app_user (first_name, last_name, email, password_hash, empno, role_id)
+    VALUES ('T', 'Four', 't4@test.local', 'x', '00001', v_role);
     BEGIN
-      INSERT INTO app_user (firstname, lastname, email, passwordhash, empno)
-      VALUES ('T', 'Five', 't5@test.local', 'x', '00001');
+      INSERT INTO app_user (first_name, last_name, email, password_hash, empno, role_id)
+      VALUES ('T', 'Five', 't5@test.local', 'x', '00001', v_role);
       RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='NOT BLOCKED: second account for 00001';
     EXCEPTION WHEN unique_violation THEN
       RAISE NOTICE 'PASS 3: second active account for the same employee rejected';
     END;
 
     UPDATE app_user SET is_deleted = true WHERE email = 't4@test.local';
-    INSERT INTO app_user (firstname, lastname, email, passwordhash, empno)
-    VALUES ('T', 'Five', 't5@test.local', 'x', '00001');
+    INSERT INTO app_user (first_name, last_name, email, password_hash, empno, role_id)
+    VALUES ('T', 'Five', 't5@test.local', 'x', '00001', v_role);
     RAISE NOTICE 'PASS 4: employee can get a new account after the old one is soft-deleted';
     RAISE EXCEPTION USING ERRCODE='P0998', MESSAGE='rollback test data';
   EXCEPTION WHEN SQLSTATE 'P0998' THEN NULL;
@@ -131,8 +115,8 @@ BEGIN
   BEGIN
     INSERT INTO employee (empno, lastname, firstname, gender, birthdate, hiredate)
     VALUES ('99998', 'Test', 'Linked', 'F', DATE '1990-01-01', DATE '2026-01-01');
-    INSERT INTO app_user (firstname, lastname, email, passwordhash, empno)
-    VALUES ('T', 'Six', 't6@test.local', 'x', '99998');
+    INSERT INTO app_user (first_name, last_name, email, password_hash, empno, role_id)
+    VALUES ('T', 'Six', 't6@test.local', 'x', '99998', v_role);
 
     BEGIN
       UPDATE employee SET is_deleted = true WHERE empno = '99998';
@@ -151,8 +135,8 @@ BEGIN
 
   -- 7. hard delete of an account is blocked
   BEGIN
-    INSERT INTO app_user (firstname, lastname, email, passwordhash)
-    VALUES ('T', 'Seven', 't7@test.local', 'x');
+    INSERT INTO app_user (first_name, last_name, email, password_hash, role_id)
+    VALUES ('T', 'Seven', 't7@test.local', 'x', v_role);
     BEGIN
       DELETE FROM app_user WHERE email = 't7@test.local';
       RAISE EXCEPTION USING ERRCODE='P0999', MESSAGE='NOT BLOCKED: hard delete of app_user';
@@ -169,12 +153,13 @@ END $$;
 SELECT conname, pg_get_constraintdef(oid) AS definition
   FROM pg_constraint WHERE conname = 'fk_app_user_employee';
 
-SELECT u.userid, u.email, u.role, u.empno, c.lastname, c.firstname, c.jobdesc, c.deptname
+SELECT u.user_id, u.email, r.role_name, u.empno, c.lastname, c.firstname, c.jobdesc, c.deptname
   FROM app_user u
+  JOIN role r ON r.role_id = u.role_id
   LEFT JOIN employee_current_job c ON c.empno = u.empno
  WHERE NOT u.is_deleted
- ORDER BY u.userid;
+ ORDER BY u.user_id;
 
-SELECT u.userid, u.email, u.empno
+SELECT u.user_id, u.email, u.empno
   FROM app_user u LEFT JOIN employee e ON e.empno = u.empno
  WHERE u.empno IS NOT NULL AND e.empno IS NULL;

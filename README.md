@@ -60,8 +60,7 @@ python run_migrations.py --test
 
 ## Superadmin accounts
 Migration 006 creates one superadmin per team member, each with the temporary password
-`ChangeMe!2026` (stored only as a bcrypt hash). and change
-the password after first login.
+
 
 ## Soft delete and the audit trail
 - Rows are never really deleted. `UPDATE ... SET is_deleted = true` is a delete,
