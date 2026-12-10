@@ -40,25 +40,48 @@
             <h2>Sales</h2>
             <p class="sub">Review transactions and create a new sale.</p>
           </div>
+          <a class="btn btn-dark" id="newSaleLink" href="#add">+ New Sale</a>
         </div>
-        <div class="sales-panel">
+        <nav class="hr-tabs sales-tabs" aria-label="Sales views">
+          <button class="hr-tab active" id="transactionsTab" type="button">Transactions</button>
+          <button class="hr-tab" id="customerBalancesTab" type="button">Customer balances</button>
+        </nav>
+        <div class="sales-panel" id="transactionList">
           <div class="department-heading">
             <div class="department-label"><h3>Sales list</h3><span class="department-total" id="totalCount">0</span></div>
-            <a class="btn btn-dark admin-only" href="#add">+ New Sale</a>
           </div>
           <label for="q">Search Sales</label>
           <div class="filters">
             <input id="q" type="text" placeholder="Search transaction, customer or salesperson…">
+            <select id="fSaleStatus"><option value="Active">Status: Active</option><option value="Deleted">Status: Deleted</option><option value="All">Status: All</option></select>
           </div>
           <p class="count"><span id="countText"></span> <button class="link-btn" id="clear" hidden>Clear search</button></p>
+          <div id="saleConfirm"></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Transaction No.</th><th>Sale date</th><th>Customer</th><th>Salesperson</th></tr></thead>
+              <thead><tr><th>Transaction No.</th><th>Sale date</th><th>Customer</th><th>Salesperson</th><th>Status</th><th>Total</th><th>Paid</th><th>Balance</th><th>Stamp</th><th>Actions</th></tr></thead>
               <tbody id="rows"></tbody>
             </table>
           </div>
           <div class="empty" id="empty" hidden><b>No sales found</b><p>Try a different search.</p></div>
         </div>
+        <section class="sales-panel customer-balance-panel" id="customerBalancesView" hidden>
+          <div class="department-heading">
+            <div class="department-label"><h3>Balances by customer</h3><span class="department-total" id="customerBalanceCount">0</span></div>
+          </div>
+          <label for="customerBalanceQ">Search Customers</label>
+          <div class="filters">
+            <input id="customerBalanceQ" type="text" placeholder="Search customer name or number…">
+          </div>
+          <p class="count"><span id="customerBalanceCountText"></span> <button class="link-btn" id="clearCustomerBalance" hidden>Clear search</button></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Customer</th><th>Transactions</th><th class="num">Sales total</th><th class="num">Paid</th><th class="num">Balance</th><th>Details</th></tr></thead>
+              <tbody id="customerBalanceRows"></tbody>
+            </table>
+          </div>
+          <div class="empty" id="customerBalanceEmpty" hidden><b>No customer balances found</b><p>Try a different search.</p></div>
+        </section>
       </section>
 
       <section id="formView" hidden>
@@ -87,8 +110,67 @@
           </select>
           <p class="error" id="employeeErr"></p>
 
+          <div id="saleDetailsSection">
+            <div class="sale-lines-heading">
+              <div>
+                <h3>Sale details</h3>
+                <small class="hint">Unit prices are based on the selected product’s price history as of the sale date.</small>
+              </div>
+              <button class="btn btn-light" id="addLine" type="button">+ Add item</button>
+            </div>
+            <div class="table-wrap">
+              <table class="sale-line-table">
+                <thead><tr><th>Product</th><th>Quantity</th><th>Unit</th><th>Unit price</th><th>Line total</th><th>Status</th><th>Stamp</th><th>Actions</th></tr></thead>
+                <tbody id="lineRows"></tbody>
+              </table>
+            </div>
+            <p class="error" id="lineSummary"></p>
+          </div>
+
           <div class="actions">
-            <button class="btn btn-dark" type="submit">Save sale</button>
+            <button class="btn btn-dark" id="saveSale" type="submit">Save sale</button>
+            <a class="btn btn-light" href="#list">Cancel</a>
+          </div>
+        </form>
+      </section>
+
+      <section id="paymentView" hidden>
+        <a class="back" href="#list">← Back to sales</a>
+        <div class="head">
+          <div>
+            <h2 id="paymentTitle">Payments</h2>
+            <p class="sub" id="paymentSub"></p>
+          </div>
+        </div>
+        <div class="payment-summary">
+          <div><small>Sale total</small><b id="paymentTotal"></b></div>
+          <div><small>Paid to date</small><b id="paymentPaid"></b></div>
+          <div><small>Balance due</small><b id="paymentBalance"></b></div>
+        </div>
+        <div class="sales-panel">
+          <div class="department-heading"><div class="department-label"><h3>Payment history</h3></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Receipt No.</th><th>Payment date</th><th>Amount</th></tr></thead>
+              <tbody id="paymentRows"></tbody>
+            </table>
+          </div>
+          <div class="empty" id="paymentEmpty" hidden><b>No payments recorded</b><p>Record a payment below.</p></div>
+        </div>
+        <form id="paymentForm" class="panel payment-form" novalidate>
+          <h3>Record payment</h3>
+          <label for="fReceipt">Receipt No.</label>
+          <input id="fReceipt" type="text" disabled>
+          <small class="hint">Auto-generated when you save</small>
+          <label for="fPaymentDate">Payment date *</label>
+          <input id="fPaymentDate" type="date" required>
+          <p class="error" id="paymentDateErr"></p>
+          <label for="fAmount">Amount *</label>
+          <input id="fAmount" type="number" min="0.01" step="0.01" required>
+          <small class="hint" id="amountHint"></small>
+          <p class="error" id="amountErr"></p>
+          <div class="actions">
+            <button class="btn btn-dark" id="savePayment" type="submit">Save payment</button>
             <a class="btn btn-light" href="#list">Cancel</a>
           </div>
         </form>
@@ -96,6 +178,7 @@
     </main>
   </div>
 
+  <script src="../js/audit.js"></script>
   <script src="../js/sales.js"></script>
 </body>
 </html>

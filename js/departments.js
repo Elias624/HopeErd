@@ -30,7 +30,18 @@ const SEED = [
 
 let departments;
 try { departments = JSON.parse(localStorage.getItem("hopeDepartments")) || SEED; } catch { departments = SEED; }
-const save = () => { try { localStorage.setItem("hopeDepartments", JSON.stringify(departments)); } catch {} };
+let auditSnapshot = HopeAudit.clone(departments);
+const save = () => {
+  try {
+    localStorage.setItem("hopeDepartments", JSON.stringify(departments));
+  } catch (error) {
+    HopeAudit.reportFailure("Unable to save departments in this browser.", error);
+    return false;
+  }
+  const logged = HopeAudit.recordCollectionChanges("department", auditSnapshot, departments, department => department.no);
+  auditSnapshot = HopeAudit.clone(departments);
+  return logged;
+};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

@@ -25,7 +25,18 @@ const SEED = [
 ];
 let products;
 try { products = JSON.parse(localStorage.getItem("hopeProducts")) || SEED; } catch { products = SEED; }
-const save = () => { try { localStorage.setItem("hopeProducts", JSON.stringify(products)); } catch {} };
+let auditSnapshot = HopeAudit.clone(products);
+const save = () => {
+  try {
+    localStorage.setItem("hopeProducts", JSON.stringify(products));
+  } catch (error) {
+    HopeAudit.reportFailure("Unable to save products in this browser.", error);
+    return false;
+  }
+  const logged = HopeAudit.recordProductChanges(auditSnapshot, products);
+  auditSnapshot = HopeAudit.clone(products);
+  return logged;
+};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

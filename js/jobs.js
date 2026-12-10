@@ -25,7 +25,18 @@ let jobs;
 try { jobs = JSON.parse(localStorage.getItem("hopeJobs")) || SEED; } catch { jobs = SEED; }
 let departments = [];
 try { departments = JSON.parse(localStorage.getItem("hopeDepartments")) || []; } catch { departments = []; }
-const save = () => { try { localStorage.setItem("hopeJobs", JSON.stringify(jobs)); } catch {} };
+let auditSnapshot = HopeAudit.clone(jobs);
+const save = () => {
+  try {
+    localStorage.setItem("hopeJobs", JSON.stringify(jobs));
+  } catch (error) {
+    HopeAudit.reportFailure("Unable to save jobs in this browser.", error);
+    return false;
+  }
+  const logged = HopeAudit.recordCollectionChanges("job", auditSnapshot, jobs, job => job.no);
+  auditSnapshot = HopeAudit.clone(jobs);
+  return logged;
+};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

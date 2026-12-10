@@ -24,7 +24,18 @@ const SALES = { "C-001": [{ no: "T-001", date: "2026-10-01", emp: "E-002 — Jua
 
 let customers;
 try { customers = JSON.parse(localStorage.getItem("hopeCustomers")) || SEED; } catch { customers = SEED; }
-const save = () => { try { localStorage.setItem("hopeCustomers", JSON.stringify(customers)); } catch {} };
+let auditSnapshot = HopeAudit.clone(customers);
+const save = () => {
+  try {
+    localStorage.setItem("hopeCustomers", JSON.stringify(customers));
+  } catch (error) {
+    HopeAudit.reportFailure("Unable to save customers in this browser.", error);
+    return false;
+  }
+  const logged = HopeAudit.recordCollectionChanges("customer", auditSnapshot, customers, customer => customer.no);
+  auditSnapshot = HopeAudit.clone(customers);
+  return logged;
+};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

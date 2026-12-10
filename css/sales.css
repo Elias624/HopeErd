@@ -1,3 +1,7 @@
+[hidden] {
+  display: none !important;
+}
+
 .sales-panel {
   padding: 22px;
   border: 1px solid var(--line);
@@ -5,9 +9,158 @@
   background: #fff;
 }
 
+.sales-tabs .hr-tab {
+  font: inherit;
+  font-size: 14.08px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.customer-balance-panel {
+  margin-top: 20px;
+}
+
+.customer-balance-panel td:first-child small {
+  display: block;
+  color: var(--muted);
+}
+
+.customer-transactions {
+  padding: 12px 0;
+}
+
+.customer-transactions b {
+  display: block;
+  margin: 0 0 10px;
+}
+
+.customer-transactions table {
+  min-width: 700px;
+}
+
+.customer-transactions th,
+.customer-transactions td {
+  padding: 9px 12px;
+}
+
+.sales-panel th.num,
+.sales-panel td.num {
+  text-align: right;
+}
+
+.tag.Deleted {
+  background: #fdecec;
+  color: var(--danger);
+}
+
+.stamp {
+  display: inline-block;
+  max-width: 220px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.sale-form .stamp {
+  max-width: 150px;
+}
+
 .sale-form input[type="date"],
 .sale-form select {
   width: 100%;
+}
+
+.sale-lines-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin: 28px 0 12px;
+}
+
+.sale-lines-heading h3 {
+  margin: 0;
+}
+
+.sale-lines-heading .hint {
+  margin-bottom: 0;
+}
+
+.sale-line-table {
+  min-width: 760px;
+}
+
+.sale-line-table th,
+.sale-line-table td {
+  vertical-align: top;
+}
+
+.sale-line-table select,
+.sale-line-table input[type="number"] {
+  min-width: 110px;
+  padding: 8px 10px;
+}
+
+.sale-line-table td small {
+  display: block;
+  margin-top: 4px;
+}
+
+.sale-line-table .line-error {
+  color: var(--danger);
+}
+
+.sale-line-table .line-hint {
+  color: var(--muted);
+}
+
+.sale-line-total {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.payment-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.payment-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.payment-summary small {
+  color: var(--muted);
+}
+
+.payment-summary b {
+  font-size: 1.25rem;
+}
+
+.payment-form {
+  margin-top: 18px;
+}
+
+.payment-form input[type="date"],
+.payment-form input[type="number"] {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  font: inherit;
+  background: #fff;
+}
+
+.payment-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, .18);
 }
 
 .sale-form input[type="date"] {
@@ -28,5 +181,14 @@
 @media (max-width: 520px) {
   .sales-panel {
     padding: 16px;
+  }
+
+  .sale-lines-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .payment-summary {
+    grid-template-columns: 1fr;
   }
 }

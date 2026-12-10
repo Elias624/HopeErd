@@ -70,6 +70,12 @@ the password after first login.
 - `audit_log` keeps the full history (old and new values). It is append-only.
 - Use `<table>_active` views (for example `customer_active`) to see only non-deleted rows.
 
+## Browser prototype audit viewer
+The static UI also includes an **Audit Log** page for Superadmin. Sign in through the prototype
+login and open **Audit Log** from the dashboard or a module sidebar. Its browser-side events are
+stored in localStorage under `hopeAuditLog`; they are separate from PostgreSQL's `audit_log`.
+This is prototype-only access control and storage, not a secure production audit system.
+
 ## Recording the logged-in user
 The backend must say who is logged in, **inside the same transaction** as the change:
 

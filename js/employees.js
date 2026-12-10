@@ -50,8 +50,17 @@ try {
   employees = SEED;
 }
 
+let auditSnapshot = HopeAudit.clone(employees);
 const save = () => {
-  try { localStorage.setItem("hopeEmployees", JSON.stringify(employees)); } catch {}
+  try {
+    localStorage.setItem("hopeEmployees", JSON.stringify(employees));
+  } catch (error) {
+    HopeAudit.reportFailure("Unable to save employees in this browser.", error);
+    return false;
+  }
+  const logged = HopeAudit.recordEmployeeChanges(auditSnapshot, employees);
+  auditSnapshot = HopeAudit.clone(employees);
+  return logged;
 };
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));

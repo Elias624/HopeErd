@@ -133,6 +133,11 @@ function fillDashboard() {
   document.getElementById("dashRole").textContent = user.role;
   document.getElementById("dashName").textContent = user.name;
   document.getElementById("dashWelcome").textContent = `Welcome back, ${user.name.split(" ")[0]}!`;
+  const auditLink = document.getElementById("auditDashboardLink");
+  if (auditLink) {
+    auditLink.style.display =
+      String(user.role).trim().toLowerCase() === "superadmin" ? "inline-block" : "none";
+  }
 }
 
 document.getElementById("signOut").addEventListener("click", () => {

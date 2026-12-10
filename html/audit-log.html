@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit Log · Hope, Inc. ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/audit.css">
+</head>
+<body class="app">
+  <aside class="sidebar">
+    <a class="brand light" href="index.html#dashboard"><span class="logo">H</span> Hope, Inc. ERP</a>
+    <small>MODULES</small>
+    <a href="index.html#dashboard">Dashboard</a>
+    <a href="customers.html">Customers</a>
+    <a href="products.html">Products</a>
+    <a href="departments.html">Human Resources</a>
+    <a href="sales.html">Sales</a>
+    <small>ADMINISTRATION</small>
+    <a class="soon">User Management</a>
+    <em>Prototype · sample data</em>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div><small id="crumb">Administration</small><b id="pageTitle">Audit Log</b></div>
+      <div class="who"><span class="role" id="role"></span> <span id="uname"></span> <button class="btn btn-light" id="out">Sign out</button></div>
+    </header>
+    <main>
+      <div class="toast" id="toast" role="status"></div>
+      <div class="head">
+        <div>
+          <h2>Audit Log</h2>
+          <p class="sub">Review changes made to records in the browser prototype.</p>
+        </div>
+        <a class="btn btn-light" href="index.html#dashboard">← Dashboard</a>
+      </div>
+      <div class="audit-notice" role="note">
+        Prototype log: entries are stored in this browser and are not connected to PostgreSQL <code>audit_log</code>.
+      </div>
+      <section class="audit-panel">
+        <div class="audit-filters">
+          <div>
+            <label for="q">Search log</label>
+            <input id="q" type="search" placeholder="Search user, table, record key or values">
+          </div>
+          <div>
+            <label for="tableFilter">Table</label>
+            <select id="tableFilter"><option value="">All tables</option></select>
+          </div>
+          <div>
+            <label for="actionFilter">Action</label>
+            <select id="actionFilter">
+              <option value="">All actions</option>
+              <option value="ADD">Add</option>
+              <option value="EDIT">Edit</option>
+              <option value="DELETE">Delete</option>
+              <option value="RESTORE">Restore</option>
+            </select>
+          </div>
+          <div>
+            <label for="fromDate">From</label>
+            <input id="fromDate" type="date">
+          </div>
+          <div>
+            <label for="toDate">To</label>
+            <input id="toDate" type="date">
+          </div>
+        </div>
+        <p class="audit-count"><span id="countText"></span> <button class="link-btn" id="clear" type="button" hidden>Clear filters</button></p>
+        <p class="audit-error" id="loadError" role="alert" hidden></p>
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr><th>Log ID</th><th>Date / time</th><th>User</th><th>Table</th><th>Action</th><th>Record key</th><th>Changes</th></tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="empty" hidden><b id="emptyTitle">No audit entries</b><p id="emptyText"></p></div>
+        <div class="audit-pager">
+          <button class="btn btn-light sm" id="previous" type="button">Previous</button>
+          <span id="pageText"></span>
+          <button class="btn btn-light sm" id="next" type="button">Next</button>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../js/audit.js"></script>
+  <script src="../js/audit-log.js"></script>
+</body>
+</html>
