@@ -55,3 +55,5 @@ for text in KEY_TEXT:
 failed = results.count(False)
 print("\n%d passed, %d failed" % (results.count(True), failed))
 sys.exit(1 if failed else 0)
+
+# Verified on localhost: http://localhost:8000/html/departments.html#view/D-001
