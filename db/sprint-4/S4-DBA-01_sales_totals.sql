@@ -28,4 +28,9 @@ SELECT s.transno, s.salesdate,
   LEFT JOIN employee     e ON e.empno   = s.empno
   LEFT JOIN v_sales_line l ON l.transno = s.transno
  WHERE NOT s.is_deleted
- GROUP BY s.transno, s.salesdate, s.custno, c.custname, s.empno, e.firstname,
+ GROUP BY s.transno, s.salesdate, s.custno, c.custname, s.empno, e.firstname, 
+ -- Usage
+SELECT * FROM v_sales_line  WHERE transno = 'TR000001' ORDER BY prodcode;
+SELECT * FROM v_sales_total ORDER BY transno LIMIT 5;
+-- Data check: sales with a line that has no price on the sale date (expect 0 rows)
+SELECT transno, salesdate, unpriced_lines FROM v_sales_total WHERE unpriced_lines > 0;
