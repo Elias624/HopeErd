@@ -36,6 +36,17 @@ PRICEHIST = [{
     "is_deleted": False,
     "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
 }]
+EMPLOYEES = [{
+    "empno": "00001",
+    "lastname": "Smith",
+    "firstname": "John",
+    "gender": "M",
+    "birthdate": "1985-02-20",
+    "hiredate": "2010-05-11",
+    "sepdate": None,
+    "is_deleted": False,
+    "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
+}]
 
 
 def cors_headers():
@@ -226,6 +237,56 @@ def main():
             else:
                 respond_json(route, {"message": "Unexpected catalog request"}, 405)
 
+        def employee_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+            query = parse_qs(urlparse(route.request.url).query)
+            if route.request.method == "GET":
+                assert query.get("select") == [
+                    "empno,lastname,firstname,gender,birthdate,hiredate,sepdate,is_deleted,stamp"
+                ]
+                result = list(EMPLOYEES)
+                employee_no = query.get("empno", [""])[0]
+                if employee_no.startswith("eq."):
+                    result = [employee for employee in result if employee["empno"] == employee_no[3:]]
+                respond_json(route, result)
+            elif route.request.method == "POST":
+                payload = route.request.post_data_json
+                assert set(payload) == {"lastname", "firstname", "gender", "birthdate", "hiredate", "sepdate"}
+                inserted = {
+                    **payload,
+                    "empno": "00064",
+                    "is_deleted": False,
+                    "stamp": "ADD qa@example.com 2026-12-11 01:05 AM",
+                }
+                EMPLOYEES.append(inserted)
+                if "application/vnd.pgrst.object+json" in route.request.headers.get("accept", ""):
+                    respond_json(route, inserted)
+                else:
+                    respond_json(route, [inserted], 201)
+            elif route.request.method == "PATCH":
+                employee_no = query.get("empno", [""])[0].replace("eq.", "")
+                employee = next(item for item in EMPLOYEES if item["empno"] == employee_no)
+                patch = route.request.post_data_json
+                assert set(patch).issubset({
+                    "lastname", "firstname", "gender", "birthdate", "hiredate", "sepdate", "is_deleted"
+                })
+                was_deleted = employee["is_deleted"]
+                employee.update(patch)
+                action = (
+                    "DELETE" if not was_deleted and employee["is_deleted"]
+                    else "RESTORE" if was_deleted and not employee["is_deleted"]
+                    else "EDIT"
+                )
+                employee["stamp"] = f"{action} qa@example.com 2026-12-11 01:06 AM"
+                if "application/vnd.pgrst.object+json" in route.request.headers.get("accept", ""):
+                    respond_json(route, {"empno": employee_no})
+                else:
+                    route.fulfill(status=204, headers=cors_headers())
+            else:
+                respond_json(route, {"message": "Unexpected employee request"}, 405)
+
         def auth_user_route(route):
             if route.request.method == "OPTIONS":
                 route.fulfill(status=204, headers=cors_headers())
@@ -256,6 +317,7 @@ def main():
         page.route("**/rest/v1/customer*", customer_route)
         page.route("**/rest/v1/product*", catalog_route)
         page.route("**/rest/v1/pricehist*", catalog_route)
+        page.route("**/rest/v1/employee*", employee_route)
         page.route(
             "**/auth/v1/logout*",
             lambda route: route.fulfill(status=204, headers=cors_headers()),
@@ -393,6 +455,51 @@ def main():
         page.wait_for_selector('[data-delete-price="2021-01-01"]')
         assert created_price["is_deleted"] is False
 
+        page.goto(BASE + "/html/employees.html")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#rows tr').length === 1 || "
+            "document.querySelector('#loadError').hidden === false"
+        )
+        assert page.locator("#loadError").is_hidden()
+        assert "John Smith" in page.locator("#rows tr").inner_text()
+        page.locator('a[href="#add"]').click()
+        page.locator("#fFirst").fill("Erika")
+        page.locator("#fLast").fill("Mendoza")
+        page.locator("#fGender").select_option("F")
+        page.locator("#fBirth").fill("1995-08-03")
+        page.locator("#fHire").fill("2024-01-15")
+        page.locator("#employeeForm button[type=submit]").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2"
+        )
+        created_employee = next(item for item in EMPLOYEES if item["empno"] == "00064")
+        assert set(created_employee) == {
+            "empno", "lastname", "firstname", "gender", "birthdate",
+            "hiredate", "sepdate", "is_deleted", "stamp",
+        }
+        assert created_employee["gender"] == "F"
+        assert created_employee["birthdate"] == "1995-08-03"
+
+        page.locator("#rows tr").filter(has_text="00064").locator('a[href^="#edit/"]').click()
+        page.locator("#fFirst").fill("Erika Mae")
+        page.locator("#employeeForm button[type=submit]").click()
+        page.wait_for_function("() => document.querySelector('#rows').innerText.includes('Erika Mae')")
+        assert created_employee["firstname"] == "Erika Mae"
+
+        page.locator("#rows tr").filter(has_text="00064").locator('a[href^="#view/"]').click()
+        page.locator("#deleteEmployee").click()
+        page.locator("#confirmDelete").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2"
+        )
+        assert created_employee["is_deleted"] is True
+        page.locator("#fStatus").select_option("Deleted")
+        page.locator('[data-restore="00064"]').click()
+        page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 0")
+        assert created_employee["is_deleted"] is False
+        page.locator("#fStatus").select_option("All")
+        page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 2")
+
         page.locator("#out").click()
         page.wait_for_url("**/html/index.html#signin")
         assert page.evaluate("() => !sessionStorage.getItem('hopeUser')")
@@ -407,7 +514,7 @@ def main():
         assert page.locator("#dashboard.active").count() == 0
         assert not errors, "Browser errors: " + "; ".join(errors)
 
-        print("PASS Supabase auth/profile, customer and product CRUD, price history archive/restore, session restore, and sign-out")
+        print("PASS Supabase auth/profile, customer/product/employee CRUD, archive/restore, session restore, and sign-out")
         context.close()
         browser.close()
 

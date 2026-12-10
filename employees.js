@@ -31,34 +31,68 @@ document.getElementById("out").onclick = () =>
   HopeSupabase.signOutAndRedirect("index.html#signin", document.getElementById("out"));
 if (!isAdmin) document.querySelectorAll(".admin-only").forEach(el => el.hidden = true);
 
-const SEED = [
-  { no: "E-001", firstName: "John", lastName: "Smith", gender: "M", birthDate: "1985-02-20", hireDate: "2010-05-11", separationDate: "" },
-  { no: "E-002", firstName: "Jane", lastName: "Smith", gender: "F", birthDate: "1990-05-16", hireDate: "2010-05-11", separationDate: "" },
-  { no: "E-003", firstName: "Don", lastName: "King", gender: "M", birthDate: "1986-02-14", hireDate: "2010-06-23", separationDate: "" },
-  { no: "E-004", firstName: "Floyd", lastName: "Jenskin", gender: "M", birthDate: "1990-02-20", hireDate: "2010-05-30", separationDate: "" },
-  { no: "E-005", firstName: "Maggie", lastName: "Zulueta", gender: "F", birthDate: "1990-08-03", hireDate: "2010-07-05", separationDate: "2011-03-30" },
-];
+const EMPLOYEE_COLUMNS = "empno,lastname,firstname,gender,birthdate,hiredate,sepdate,is_deleted,stamp";
+const HISTORY_STORAGE_KEY = "hopeEmployeeHistory";
+let employees = [];
+let historyByEmployee = {};
+let historySnapshots = new Map();
+let dataReady = false;
+let loadError = "";
+let historyStorageError = "";
 
-let employees;
 try {
-  const saved = JSON.parse(localStorage.getItem("hopeEmployees") || "null");
-  employees = Array.isArray(saved) ? saved : SEED;
-} catch {
-  employees = SEED;
+  const savedHistory = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || "{}");
+  if (!savedHistory || Array.isArray(savedHistory) || typeof savedHistory !== "object") {
+    throw new Error("Employee job-history storage must be an object.");
+  }
+  historyByEmployee = savedHistory;
+} catch (error) {
+  historyStorageError = `Unable to load locally stored job history: ${error.message || "Invalid data."}`;
 }
 
-let auditSnapshot = HopeAudit.clone(employees);
-const save = () => {
+function fromEmployeeRow(row) {
+  return {
+    no: row.empno,
+    lastName: row.lastname || "",
+    firstName: row.firstname || "",
+    gender: row.gender || "",
+    birthDate: row.birthdate || "",
+    hireDate: row.hiredate || "",
+    separationDate: row.sepdate || "",
+    isDeleted: Boolean(row.is_deleted),
+    stamp: row.stamp || "",
+    jobHistory: Array.isArray(historyByEmployee[row.empno]) ? historyByEmployee[row.empno] : [],
+  };
+}
+
+async function loadEmployees() {
+  dataReady = false;
+  loadError = "";
+  $("countText").textContent = "Loading employees…";
+  $("loadError").hidden = true;
   try {
-    localStorage.setItem("hopeEmployees", JSON.stringify(employees));
+    const client = await HopeSupabase.getClient();
+    const { data, error } = await client.from("employee")
+      .select(EMPLOYEE_COLUMNS)
+      .order("empno");
+    if (error) throw new Error(error.message);
+    employees = (data || []).map(fromEmployeeRow);
+    historySnapshots = new Map(employees.map(employee => [
+      employee.no,
+      HopeAudit.clone(historyOf(employee)),
+    ]));
   } catch (error) {
-    HopeAudit.reportFailure("Unable to save employees in this browser.", error);
-    return false;
+    employees = [];
+    loadError = `Unable to load employees from Supabase: ${error.message || "Unknown error."}`;
+  } finally {
+    dataReady = true;
+    route();
+    if (historyStorageError && !loadError) {
+      toast(historyStorageError);
+      historyStorageError = "";
+    }
   }
-  const logged = HopeAudit.recordEmployeeChanges(auditSnapshot, employees);
-  auditSnapshot = HopeAudit.clone(employees);
-  return logged;
-};
+}
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
 const statusOf = employee => employee.isDeleted ? "Deleted" : employee.separationDate ? "Inactive" : "Active";
@@ -66,17 +100,29 @@ const historyOf = employee => {
   if (!Array.isArray(employee.jobHistory)) employee.jobHistory = [];
   return employee.jobHistory;
 };
+function saveJobHistory(employee) {
+  try {
+    historyByEmployee[employee.no] = HopeAudit.clone(historyOf(employee));
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyByEmployee));
+    const before = historySnapshots.get(employee.no) || [];
+    HopeAudit.recordCollectionChanges(
+      "jobhistory",
+      before,
+      historyOf(employee),
+      record => `${employee.no}|${record.id}`,
+      record => ({ employeeNo: employee.no, ...record })
+    );
+    historySnapshots.set(employee.no, HopeAudit.clone(historyOf(employee)));
+  } catch (error) {
+    HopeAudit.reportFailure("Unable to save employee job history in this browser.", error);
+  }
+}
 const toast = message => {
   const element = $("toast");
   element.textContent = message;
   element.classList.add("show");
   setTimeout(() => element.classList.remove("show"), 3500);
 };
-
-function nextEmployeeNo() {
-  const maxNo = Math.max(0, ...employees.map(employee => Number(employee.no.slice(2)) || 0));
-  return `E-${String(maxNo + 1).padStart(3, "0")}`;
-}
 
 function nextHistoryNo(employee) {
   const maxNo = Math.max(0, ...historyOf(employee).map(record => Number(String(record.id).replace(/^H-/, "")) || 0));
@@ -86,13 +132,19 @@ function nextHistoryNo(employee) {
 function route() {
   const [page, id] = (location.hash.replace("#", "") || "list").split("/");
   ["listView", "detailView", "formView"].forEach(view => $(view).hidden = true);
+  if (!dataReady) {
+    showList();
+    return;
+  }
   const employee = employees.find(item => item.no === id);
   if ((page === "add" || page === "edit" || page === "restore") && !isAdmin) {
     location.hash = "#list";
     toast("Only Admin or Superadmin can manage employees.");
     return;
   }
-  if (page === "restore" && employee && employee.isDeleted) restoreEmployee(employee);
+  if (page === "restore" && employee && employee.isDeleted) {
+    restoreEmployee(employee).catch(error => toast(error.message));
+  }
   else if (page === "edit" && employee?.isDeleted) {
     location.hash = "#list";
     toast("Restore this employee before editing.");
@@ -109,6 +161,16 @@ function showList() {
   $("listView").hidden = false;
   $("crumb").textContent = "Human Resources";
   $("pageTitle").textContent = "Employees";
+  $("loadError").hidden = !loadError;
+  $("loadErrorText").textContent = loadError;
+  $("retryEmployees").onclick = loadEmployees;
+
+  if (loadError || !dataReady) {
+    $("rows").innerHTML = "";
+    $("empty").hidden = true;
+    $("countText").textContent = dataReady ? "Employees could not be loaded." : "Loading employees…";
+    return;
+  }
 
   const query = $("q").value.trim().toLowerCase();
   const status = $("fStatus").value;
@@ -122,7 +184,7 @@ function showList() {
     : sort === "no"
       ? a.no.localeCompare(b.no)
       : sort === "hire"
-        ? b.hireDate.localeCompare(a.hireDate)
+        ? (b.hireDate || "").localeCompare(a.hireDate || "")
         : `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`));
 
   $("rows").innerHTML = list.map(employee => {
@@ -155,18 +217,34 @@ $("clear").onclick = () => {
   $("fSort").value = "az";
   showList();
 };
-$("rows").addEventListener("click", event => {
+$("rows").addEventListener("click", async event => {
   const button = event.target.closest("[data-restore]");
   if (!button) return;
   const employee = employees.find(item => item.no === button.dataset.restore);
-  if (employee && employee.isDeleted) restoreEmployee(employee);
+  if (!employee || !employee.isDeleted) return;
+  button.disabled = true;
+  try {
+    await restoreEmployee(employee);
+  } catch (error) {
+    button.disabled = false;
+    toast(error.message);
+  }
 });
 
-function restoreEmployee(employee) {
-  employee.isDeleted = false;
-  save();
-  location.hash = "#list";
-  showList();
+async function updateEmployee(empno, values, failureMessage) {
+  const client = await HopeSupabase.getClient();
+  const { data, error } = await client.from("employee")
+    .update(values)
+    .eq("empno", empno)
+    .select("empno")
+    .single();
+  if (error) throw new Error(`${failureMessage}: ${error.message}`);
+  if (!data) throw new Error(`${failureMessage}: no employee row was updated.`);
+}
+
+async function restoreEmployee(employee) {
+  await updateEmployee(employee.no, { is_deleted: false }, "Unable to restore employee");
+  await loadEmployees();
   toast(`${employee.firstName} ${employee.lastName} was restored.`);
 }
 
@@ -317,7 +395,7 @@ function showJobHistoryForm(employee, record) {
     const data = { changeType, jobTitle, department, effectiveDate, salary, isDeleted: false };
     if (record) Object.assign(record, data);
     else historyOf(employee).push({ id: nextHistoryNo(employee), ...data });
-    save();
+    saveJobHistory(employee);
     showDetail(employee);
     toast(record ? "Job history was updated." : "Job history was added.");
   };
@@ -334,7 +412,7 @@ function confirmDeleteHistory(employee, record) {
   $("cancelHistoryDelete").onclick = () => { $("historyFeedback").innerHTML = ""; };
   $("confirmHistoryDelete").onclick = () => {
     record.isDeleted = true;
-    save();
+    saveJobHistory(employee);
     showDetail(employee);
     toast("Job history was deleted.");
   };
@@ -349,7 +427,7 @@ function restoreJobHistory(employee, record) {
     return;
   }
   record.isDeleted = false;
-  save();
+  saveJobHistory(employee);
   showDetail(employee);
   toast("Job history was restored.");
 }
@@ -382,25 +460,42 @@ function showDetail(employee) {
         <dt>Hire date</dt><dd>${esc(employee.hireDate) || "—"}</dd>
         <dt>Separation date</dt><dd>${esc(employee.separationDate) || "—"}</dd>
         <dt>Record status</dt><dd>${employee.isDeleted ? "Deleted (soft delete)" : "Active record"}</dd>
+        <dt>Stamp</dt><dd>${esc(employee.stamp || "—")}</dd>
       </dl>
     </div>
+    <p id="employeeActionError" class="error" role="alert"></p>
     <div class="panel job-history-panel" id="jobHistory"></div>`;
 
   renderJobHistory(employee);
 
   const restoreButton = $("restoreEmployee");
-  if (restoreButton) restoreButton.onclick = () => restoreEmployee(employee);
+  if (restoreButton) restoreButton.onclick = async () => {
+    restoreButton.disabled = true;
+    try {
+      await restoreEmployee(employee);
+    } catch (error) {
+      restoreButton.disabled = false;
+      $("employeeActionError").textContent = error.message;
+    }
+  };
 
   const deleteButton = $("deleteEmployee");
   if (deleteButton) deleteButton.onclick = () => {
       $("confirmBox").innerHTML = `<div class="confirm"><b>Delete ${esc(employee.firstName)} ${esc(employee.lastName)}?</b><p>This will soft-delete the employee. You can restore the record later.</p>
       <button class="btn danger" id="confirmDelete">Yes, delete</button><button class="btn btn-light" id="cancelDelete">Cancel</button></div>`;
     $("cancelDelete").onclick = () => $("confirmBox").innerHTML = "";
-    $("confirmDelete").onclick = () => {
-        employee.isDeleted = true;
-      save();
-      location.hash = "#list";
-        toast(`${employee.firstName} ${employee.lastName} was soft-deleted.`);
+    $("confirmDelete").onclick = async event => {
+      const confirmButton = event.currentTarget;
+      confirmButton.disabled = true;
+      try {
+        await updateEmployee(employee.no, { is_deleted: true }, "Unable to archive employee");
+        await loadEmployees();
+        location.hash = "#list";
+        toast(`${employee.firstName} ${employee.lastName} was archived.`);
+      } catch (error) {
+        confirmButton.disabled = false;
+        $("employeeActionError").textContent = error.message;
+      }
     };
   };
 }
@@ -413,8 +508,8 @@ function showForm(employee) {
   $("pageTitle").textContent = employee ? "Edit Employee" : "Add Employee";
   $("formTitle").textContent = employee ? "Edit Employee" : "Add Employee";
   $("formSub").textContent = employee ? `${employee.no} · Update the details below.` : "Enter employee details. Fields marked * are required.";
-  $("fNo").value = employee ? employee.no : nextEmployeeNo();
-  $("noHint").textContent = employee ? "Cannot be changed" : "Auto-generated and incremented on save";
+  $("fNo").value = employee ? employee.no : "Generated on save";
+  $("noHint").textContent = employee ? "Cannot be changed" : "Generated automatically by the database";
   $("fFirst").value = employee?.firstName || "";
   $("fLast").value = employee?.lastName || "";
   $("fGender").value = employee?.gender || "";
@@ -422,10 +517,12 @@ function showForm(employee) {
   $("fHire").value = employee?.hireDate || "";
   $("fSeparation").value = employee?.separationDate || "";
   ["firstErr", "lastErr", "hireErr", "separationErr", "summary"].forEach(id => $(id).textContent = "");
+  $("saveError").textContent = "";
+  $("employeeForm").querySelector('[type="submit"]').disabled = false;
   $("fFirst").focus();
 }
 
-$("employeeForm").addEventListener("submit", event => {
+$("employeeForm").addEventListener("submit", async event => {
   event.preventDefault();
   const firstName = $("fFirst").value.trim();
   const lastName = $("fLast").value.trim();
@@ -454,19 +551,41 @@ $("employeeForm").addEventListener("submit", event => {
   }
 
   const data = {
-    firstName,
-    lastName,
-    gender: $("fGender").value,
-    birthDate: $("fBirth").value,
-    hireDate,
-    separationDate,
-    isDeleted: false,
+    firstname: firstName,
+    lastname: lastName,
+    gender: $("fGender").value || null,
+    birthdate: $("fBirth").value || null,
+    hiredate: hireDate,
+    sepdate: separationDate || null,
   };
-  if (editing) Object.assign(editing, data);
-  else employees.push({ no: nextEmployeeNo(), ...data });
-  save();
-  location.hash = "#list";
-  toast(editing ? `${firstName} ${lastName} was updated.` : `${firstName} ${lastName} was added.`);
+  const submit = event.currentTarget.querySelector('[type="submit"]');
+  submit.disabled = true;
+  $("saveError").textContent = "";
+  try {
+    const client = await HopeSupabase.getClient();
+    if (editing) {
+      const { data: updated, error } = await client.from("employee")
+        .update(data)
+        .eq("empno", editing.no)
+        .select("empno")
+        .single();
+      if (error) throw new Error(error.message);
+      if (!updated) throw new Error("No employee row was updated.");
+    } else {
+      const { data: created, error } = await client.from("employee")
+        .insert(data)
+        .select(EMPLOYEE_COLUMNS)
+        .single();
+      if (error) throw new Error(error.message);
+      if (!created || !created.empno) throw new Error("Supabase did not return the generated employee number.");
+    }
+    await loadEmployees();
+    location.hash = "#list";
+    toast(editing ? `${firstName} ${lastName} was updated.` : `${firstName} ${lastName} was added.`);
+  } catch (error) {
+    submit.disabled = false;
+    $("saveError").textContent = `Unable to save employee: ${error.message || "Unknown error."}`;
+  }
 });
 
-route();
+loadEmployees();
