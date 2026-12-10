@@ -17,3 +17,17 @@ SELECT t.transno, t.salesdate, t.custno, t.custname,
          WHEN coalesce(p.paid, 0) = 0              THEN 'Unpaid'
          ELSE 'Partial'
        END AS payment_status
+    FROM v_sales_total t
+  LEFT JOIN (SELECT transno, sum(amount) AS paid
+               FROM payment
+              WHERE NOT is_deleted
+              GROUP BY transno) p ON p.transno = t.transno;
+
+CREATE INDEX IF NOT EXISTS ix_payment_transno_active
+    ON payment (transno) WHERE NOT is_deleted;
+
+-- Usage
+SELECT * FROM v_payment_balance WHERE transno = 'TR000001';
+SELECT payment_status, count(*), sum(balance) AS balance
+  FROM v_payment_balance GROUP BY payment_status ORDER BY payment_status;
+    
