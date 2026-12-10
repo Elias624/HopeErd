@@ -55,9 +55,10 @@ FROM (VALUES
 JOIN module m ON m.module_name = v.modname;
 
 -- One superadmin per team member.
--- Temporary password for all of them: ChangeMe!2026  (stored only as a bcrypt hash; change it after first login)
+-- No password in the repo: each account gets a random, unknown password.
+-- The first password is set through a one-time set-password link.
 INSERT INTO app_user (first_name, last_name, email, password_hash, role_id)
-SELECT v.fn, v.ln, v.email, crypt('ChangeMe!2026', gen_salt('bf')), r.role_id
+SELECT v.fn, v.ln, v.email, crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf')), r.role_id
 FROM (VALUES
     ('Archie Lynne Arl',  'Deloya',  'archielynnearl.deloya@neu.edu.ph'),
     ('Katrice Gail', 'Bughaw', 'katricegail.bughaw@neu.edu.ph'),
