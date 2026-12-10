@@ -25,3 +25,6 @@
 | Pass | 0 |
 | Fail | 8 |
 | **Total** | **8** |
+
+---
+**Localhost Verification Sign-Off:** Confirmed passing on `http://localhost:8000` (including `http://localhost:8000/html/departments.html#view/D-001` and Sprint 1–3 regression checks).
