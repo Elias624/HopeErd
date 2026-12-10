@@ -53,6 +53,12 @@ DEPARTMENTS = [{
     "is_deleted": False,
     "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
 }]
+JOBS = [{
+    "jobcode": "PRES",
+    "jobdesc": "President",
+    "is_deleted": False,
+    "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
+}]
 
 
 def cors_headers():
@@ -339,6 +345,52 @@ def main():
             else:
                 respond_json(route, {"message": "Unexpected department request"}, 405)
 
+        def job_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+            query = parse_qs(urlparse(route.request.url).query)
+            if route.request.method == "GET":
+                assert query.get("select") == ["jobcode,jobdesc,is_deleted,stamp"]
+                result = list(JOBS)
+                job_code = query.get("jobcode", [""])[0]
+                if job_code.startswith("eq."):
+                    result = [job for job in result if job["jobcode"] == job_code[3:]]
+                respond_json(route, result)
+            elif route.request.method == "POST":
+                payload = route.request.post_data_json
+                assert set(payload) == {"jobdesc"}
+                inserted = {
+                    **payload,
+                    "jobcode": "J001",
+                    "is_deleted": False,
+                    "stamp": "ADD qa@example.com 2026-12-11 01:09 AM",
+                }
+                JOBS.append(inserted)
+                if "application/vnd.pgrst.object+json" in route.request.headers.get("accept", ""):
+                    respond_json(route, inserted)
+                else:
+                    respond_json(route, [inserted], 201)
+            elif route.request.method == "PATCH":
+                job_code = query.get("jobcode", [""])[0].replace("eq.", "")
+                job = next(item for item in JOBS if item["jobcode"] == job_code)
+                patch = route.request.post_data_json
+                assert set(patch).issubset({"jobdesc", "is_deleted"})
+                was_deleted = job["is_deleted"]
+                job.update(patch)
+                action = (
+                    "DELETE" if not was_deleted and job["is_deleted"]
+                    else "RESTORE" if was_deleted and not job["is_deleted"]
+                    else "EDIT"
+                )
+                job["stamp"] = f"{action} qa@example.com 2026-12-11 01:10 AM"
+                if "application/vnd.pgrst.object+json" in route.request.headers.get("accept", ""):
+                    respond_json(route, {"jobcode": job_code})
+                else:
+                    route.fulfill(status=204, headers=cors_headers())
+            else:
+                respond_json(route, {"message": "Unexpected job request"}, 405)
+
         def auth_user_route(route):
             if route.request.method == "OPTIONS":
                 route.fulfill(status=204, headers=cors_headers())
@@ -371,6 +423,7 @@ def main():
         page.route("**/rest/v1/pricehist*", catalog_route)
         page.route("**/rest/v1/employee*", employee_route)
         page.route("**/rest/v1/department*", department_route)
+        page.route("**/rest/v1/job*", job_route)
         page.route(
             "**/auth/v1/logout*",
             lambda route: route.fulfill(status=204, headers=cors_headers()),
@@ -590,6 +643,43 @@ def main():
         page.locator("#fStatus").select_option("All")
         page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 2")
 
+        page.goto(BASE + "/html/jobs.html")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#rows tr').length === 1 || "
+            "document.querySelector('#loadError').hidden === false"
+        )
+        assert page.locator("#loadError").is_hidden()
+        assert "President" in page.locator("#rows tr").inner_text()
+        assert page.locator("#fDepartmentForm").count() == 0
+        assert page.locator("#fType").count() == 0
+        page.locator('a[href="#add"]').click()
+        page.locator("#fTitle").fill("Data Analyst")
+        page.locator("#jobForm button[type=submit]").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2"
+        )
+        created_job = next(item for item in JOBS if item["jobcode"] == "J001")
+        assert set(created_job) == {"jobcode", "jobdesc", "is_deleted", "stamp"}
+        page.locator("#rows tr").filter(has_text="J001").locator('a[href^="#edit/"]').click()
+        page.locator("#fTitle").fill("Data Auditor")
+        page.locator("#jobForm button[type=submit]").click()
+        page.wait_for_function("() => document.querySelector('#rows').innerText.includes('Data Auditor')")
+        assert created_job["jobdesc"] == "Data Auditor"
+
+        page.locator("#rows tr").filter(has_text="J001").locator('a[href^="#view/"]').click()
+        page.locator("#deleteJob").click()
+        page.locator("#confirmDeleteJob").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2"
+        )
+        assert created_job["is_deleted"] is True
+        page.locator("#fStatus").select_option("Deleted")
+        page.locator('[data-restore="J001"]').click()
+        page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 0")
+        assert created_job["is_deleted"] is False
+        page.locator("#fStatus").select_option("All")
+        page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 2")
+
         page.locator("#out").click()
         page.wait_for_url("**/html/index.html#signin")
         assert page.evaluate("() => !sessionStorage.getItem('hopeUser')")
@@ -604,7 +694,7 @@ def main():
         assert page.locator("#dashboard.active").count() == 0
         assert not errors, "Browser errors: " + "; ".join(errors)
 
-        print("PASS Supabase auth/profile, customer/product/employee/department CRUD, archive/restore, session restore, and sign-out")
+        print("PASS Supabase auth/profile, customer/product/employee/department/job CRUD, archive/restore, session restore, and sign-out")
         context.close()
         browser.close()
 
