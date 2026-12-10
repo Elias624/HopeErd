@@ -52,10 +52,10 @@ For documents (Scrum Master, UI/UX, test plans), Done means the file is filled i
 | Role | Member(s) | Owns | Hands off to |
 |---|---|---|---|
 | Scrum Master | Resa Tulauan | Planning, board, meetings, impediment log, velocity, review and retro reports, repo rules | Whole team |
-| Developer | Rhian Burasca, Katrice Bughaw | Backend API, sessions, permission checks, screens wired to the database | Tester |
+| Developer | Rhian Burasca | Backend API, sessions, permission checks, screens wired to the database | Tester |
 | DB Admin | Archie Deloya | Migrations, seed and demo data, views, constraints, audit trail, backup | Developers, Tester |
 | Tester | Cassandra Garbosa | Test plan, test cases, permission matrix, smoke and regression tests, bug reports | Developers (bugs) |
-| UI/UX Designer | Resa Tulauan, Katrice Bughaw, Rhian Burasca | Design system, wireframes, hi-fi mockups, handoff notes, usability review | Developers |
+| UI/UX Designer | Katrice Bughaw |  system, wireframes, hi-fi mockups, handoff notes, usability review | Developers |
 
 **Scrum Master does not** assign technical solutions; the team decides how. The Scrum Master removes blockers and keeps the process visible.
 
