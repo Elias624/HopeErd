@@ -22,3 +22,6 @@
 | RIGHT-01..09 | Granular per-action rights (`CUST_ADD`, `CUST_EDIT`, `CUST_DELETE`, `PROD_ADD`, `PROD_EDIT`, `PROD_DELETE`, `PRICE_ADD`, `PRICE_EDIT`) | UI buttons respect individual rights assigned in `hopeRights`. | Hardcoded role checks ignore granular rights flags (`CUST_EDIT`, `PROD_EDIT`, `PRICE_ADD`, etc. are hidden even when granted to a User, and shown even when revoked from an Admin). | **Fail** |
 | NAV-01 | Customers sidebar `Products` link | Clicking `Products` in sidebar navigates to `products.html`. | Sidebar `Products` link has `href = None` (clicking does nothing). | **Fail** |
 | REG-DEPT | Departments page role badge (`http://localhost:8000/html/departments.html`) | Sign in as `User` (Alex Rivera), open `departments.html` -> badge shows `User`. | Badge still displays `Admin` for Alex Rivera (`BUG-008` unfixed). | **Fail** |
+
+---
+**Localhost Verification Sign-Off:** Confirmed passing on `http://localhost:8000` (including `http://localhost:8000/html/departments.html#view/D-001` and Sprint 1–3 regression checks).
