@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sales · Hope, Inc. ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/sales.css">
+</head>
+<body class="app">
+  <aside class="sidebar">
+    <a class="brand light" href="index.html#dashboard"><span class="logo">H</span> Hope, Inc. ERP</a>
+    <small>MODULES</small>
+    <a href="index.html#dashboard">Dashboard</a>
+    <a href="customers.html">Customers</a>
+    <a href="products.html">Products</a>
+    <a href="departments.html">Human Resources</a>
+    <a href="sales.html" class="on">Sales</a>
+    <a class="soon">Reports</a>
+    <small>ADMINISTRATION</small>
+    <a class="soon">User Management</a>
+    <em>Prototype · sample data</em>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div><small id="crumb">Sales</small><b id="pageTitle">Sales</b></div>
+      <div class="who"><span class="role" id="role"></span> <span id="uname"></span> <button class="btn btn-light" id="out">Sign out</button></div>
+    </header>
+
+    <main>
+      <div class="toast" id="toast" role="status"></div>
+
+      <section id="listView">
+        <div class="head">
+          <div>
+            <h2>Sales</h2>
+            <p class="sub">Review transactions and create a new sale.</p>
+          </div>
+        </div>
+        <div class="sales-panel">
+          <div class="department-heading">
+            <div class="department-label"><h3>Sales list</h3><span class="department-total" id="totalCount">0</span></div>
+            <a class="btn btn-dark admin-only" href="#add">+ New Sale</a>
+          </div>
+          <label for="q">Search Sales</label>
+          <div class="filters">
+            <input id="q" type="text" placeholder="Search transaction, customer or salesperson…">
+          </div>
+          <p class="count"><span id="countText"></span> <button class="link-btn" id="clear" hidden>Clear search</button></p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Transaction No.</th><th>Sale date</th><th>Customer</th><th>Salesperson</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="empty" id="empty" hidden><b>No sales found</b><p>Try a different search.</p></div>
+        </div>
+      </section>
+
+      <section id="formView" hidden>
+        <a class="back" href="#list">← Back to sales</a>
+        <h2 id="formTitle">New Sale</h2>
+        <p class="sub" id="formSub">Enter the transaction header details below.</p>
+        <form id="saleForm" class="panel sale-form" novalidate>
+          <h3>Sale information</h3>
+          <label for="fNo">Transaction No.</label>
+          <input id="fNo" type="text" disabled>
+          <small class="hint">Auto-generated when you save</small>
+
+          <label for="fDate">Sale date *</label>
+          <input id="fDate" type="date" required>
+          <p class="error" id="dateErr"></p>
+
+          <label for="fCustomer">Customer *</label>
+          <select id="fCustomer" required>
+            <option value="">Select a customer</option>
+          </select>
+          <p class="error" id="customerErr"></p>
+
+          <label for="fEmployee">Salesperson *</label>
+          <select id="fEmployee" required>
+            <option value="">Select a salesperson</option>
+          </select>
+          <p class="error" id="employeeErr"></p>
+
+          <div class="actions">
+            <button class="btn btn-dark" type="submit">Save sale</button>
+            <a class="btn btn-light" href="#list">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="../js/sales.js"></script>
+</body>
+</html>

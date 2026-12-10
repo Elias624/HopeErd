@@ -1,0 +1,32 @@
+.sales-panel {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.sale-form input[type="date"],
+.sale-form select {
+  width: 100%;
+}
+
+.sale-form input[type="date"] {
+  padding: 11px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  font: inherit;
+  background: #fff;
+}
+
+.sale-form input[type="date"]:focus,
+.sale-form select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, .18);
+}
+
+@media (max-width: 520px) {
+  .sales-panel {
+    padding: 16px;
+  }
+}

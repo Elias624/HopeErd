@@ -22,6 +22,7 @@ document.querySelectorAll("#moduleGrid .mod").forEach(card => {
   if (name === "Customers") card.addEventListener("click", () => { location.href = "customers.html"; });
   if (name === "Products") card.addEventListener("click", () => { location.href = "products.html"; });
   if (name === "Departments") card.addEventListener("click", () => { location.href = "departments.html"; });
+  if (name === "Sales") card.addEventListener("click", () => { location.href = "sales.html"; });
 });
 
 // ---------- Simple "router": show the section that matches the URL hash ----------
