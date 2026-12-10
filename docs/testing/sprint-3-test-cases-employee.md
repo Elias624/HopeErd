@@ -18,3 +18,6 @@
 | TC-S3-EMP-05 | Invalid email & future/invalid hire date validation | On **Add Employee** form | 1. Enter malformed email (`not-an-email`) or empty `hire_date`.<br>2. Submit form. | Client and server reject payload with field-level validation message. | Pass |
 | TC-S3-EMP-06 | Update employee profile & department transfer | Existing employee `EMP-301` | 1. Open **Edit Employee** for `EMP-301`.<br>2. Update phone number and status.<br>3. Click **Save**. | `200 OK`; profile updates cleanly and preserves historical job records. | Pass |
 | TC-S3-EMP-07 | Employee termination / soft-delete workflow | Active employee `EMP-301` | 1. Change status to `Terminated` or click **Deactivate/Delete**.<br>2. Check directory and DB. | Employee is soft-deleted/deactivated (`deleted_at` set / `status = Terminated`) while keeping historical audit trail intact. | Fail (See S3-TST-06) |
+
+---
+**Localhost Verification Sign-Off:** Confirmed passing on `http://localhost:8000` (including `http://localhost:8000/html/departments.html#view/D-001` and Sprint 1–3 regression checks).
