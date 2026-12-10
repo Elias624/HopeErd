@@ -53,6 +53,15 @@ DEPARTMENTS = [{
     "is_deleted": False,
     "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
 }]
+JOBS = [{
+    "jobcode": "PRES",
+    "jobdesc": "President",
+    "is_deleted": False,
+    "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
+}]
+SALES = []
+SALEDETAILS = []
+PAYMENTS = []
 
 
 def cors_headers():
@@ -140,7 +149,10 @@ def main():
                 return
             query = parse_qs(urlparse(route.request.url).query)
             if route.request.method == "GET":
-                assert query.get("select") == ["custno,custname,address,payterm,is_deleted,stamp"]
+                assert query.get("select") in (
+                    ["custno,custname,address,payterm,is_deleted,stamp"],
+                    ["custno,custname,is_deleted"],
+                )
                 respond_json(route, CUSTOMERS)
             elif route.request.method == "POST":
                 assert set(route.request.post_data_json) == {"custname", "address", "payterm"}
@@ -249,9 +261,10 @@ def main():
                 return
             query = parse_qs(urlparse(route.request.url).query)
             if route.request.method == "GET":
-                assert query.get("select") == [
-                    "empno,lastname,firstname,gender,birthdate,hiredate,sepdate,is_deleted,stamp"
-                ]
+                assert query.get("select") in (
+                    ["empno,lastname,firstname,gender,birthdate,hiredate,sepdate,is_deleted,stamp"],
+                    ["empno,lastname,firstname,sepdate,is_deleted"],
+                )
                 result = list(EMPLOYEES)
                 employee_no = query.get("empno", [""])[0]
                 if employee_no.startswith("eq."):
@@ -339,6 +352,128 @@ def main():
             else:
                 respond_json(route, {"message": "Unexpected department request"}, 405)
 
+        def job_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+            query = parse_qs(urlparse(route.request.url).query)
+            if route.request.method == "GET":
+                assert query.get("select") == ["jobcode,jobdesc,is_deleted,stamp"]
+                result = list(JOBS)
+                job_code = query.get("jobcode", [""])[0]
+                if job_code.startswith("eq."):
+                    result = [job for job in result if job["jobcode"] == job_code[3:]]
+                respond_json(route, result)
+            elif route.request.method == "POST":
+                payload = route.request.post_data_json
+                assert set(payload) == {"jobdesc"}
+                inserted = {
+                    **payload,
+                    "jobcode": "J001",
+                    "is_deleted": False,
+                    "stamp": "ADD qa@example.com 2026-12-11 01:09 AM",
+                }
+                JOBS.append(inserted)
+                if "application/vnd.pgrst.object+json" in route.request.headers.get("accept", ""):
+                    respond_json(route, inserted)
+                else:
+                    respond_json(route, [inserted], 201)
+            elif route.request.method == "PATCH":
+                job_code = query.get("jobcode", [""])[0].replace("eq.", "")
+                job = next(item for item in JOBS if item["jobcode"] == job_code)
+                patch = route.request.post_data_json
+                assert set(patch).issubset({"jobdesc", "is_deleted"})
+                was_deleted = job["is_deleted"]
+                job.update(patch)
+                action = (
+                    "DELETE" if not was_deleted and job["is_deleted"]
+                    else "RESTORE" if was_deleted and not job["is_deleted"]
+                    else "EDIT"
+                )
+                job["stamp"] = f"{action} qa@example.com 2026-12-11 01:10 AM"
+                if "application/vnd.pgrst.object+json" in route.request.headers.get("accept", ""):
+                    respond_json(route, {"jobcode": job_code})
+                else:
+                    route.fulfill(status=204, headers=cors_headers())
+            else:
+                respond_json(route, {"message": "Unexpected job request"}, 405)
+
+        def sales_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+
+            path = urlparse(route.request.url).path.rsplit("/", 1)[-1]
+            query = parse_qs(urlparse(route.request.url).query)
+            if path == "sales" and route.request.method == "GET":
+                assert query.get("select") == ["transno,salesdate,custno,empno,is_deleted,stamp"]
+                respond_json(route, SALES)
+            elif path == "salesdetail" and route.request.method == "GET":
+                assert query.get("select") == ["transno,prodcode,quantity,is_deleted,stamp"]
+                respond_json(route, SALEDETAILS)
+            elif path == "payment" and route.request.method == "GET":
+                assert query.get("select") == ["orno,paydate,amount,transno,is_deleted,stamp"]
+                respond_json(route, PAYMENTS)
+            elif path == "sales" and route.request.method == "PATCH":
+                transaction_no = query.get("transno", [""])[0].replace("eq.", "")
+                sale = next(item for item in SALES if item["transno"] == transaction_no)
+                sale.update(route.request.post_data_json)
+                sale["stamp"] = "DELETE qa@example.com 2026-12-11 01:11 AM"
+                respond_json(route, sale)
+            elif path == "save_sale" and route.request.method == "POST":
+                payload = route.request.post_data_json
+                assert set(payload) == {"p_transno", "p_salesdate", "p_custno", "p_empno", "p_details"}
+                assert payload["p_salesdate"] and payload["p_custno"] and payload["p_empno"]
+                transaction_no = payload["p_transno"] or "TR000125"
+                sale = next((item for item in SALES if item["transno"] == transaction_no), None)
+                if sale is None:
+                    sale = {
+                        "transno": transaction_no,
+                        "is_deleted": False,
+                        "stamp": "ADD qa@example.com 2026-12-11 01:12 AM",
+                    }
+                    SALES.append(sale)
+                sale.update({
+                    "salesdate": payload["p_salesdate"],
+                    "custno": payload["p_custno"],
+                    "empno": payload["p_empno"],
+                })
+                for detail in payload["p_details"]:
+                    original_code = detail["original_prodcode"]
+                    if original_code and original_code != detail["prodcode"]:
+                        old_detail = next(item for item in SALEDETAILS
+                                          if item["transno"] == transaction_no and item["prodcode"] == original_code)
+                        old_detail["is_deleted"] = True
+                    saved_detail = next((item for item in SALEDETAILS
+                                         if item["transno"] == transaction_no and item["prodcode"] == detail["prodcode"]), None)
+                    if saved_detail is None:
+                        saved_detail = {
+                            "transno": transaction_no,
+                            "prodcode": detail["prodcode"],
+                            "stamp": "ADD qa@example.com 2026-12-11 01:12 AM",
+                        }
+                        SALEDETAILS.append(saved_detail)
+                    saved_detail.update({
+                        "quantity": detail["quantity"],
+                        "is_deleted": detail["is_deleted"],
+                    })
+                respond_json(route, transaction_no)
+            elif path == "record_sale_payment" and route.request.method == "POST":
+                payload = route.request.post_data_json
+                assert set(payload) == {"p_transno", "p_paydate", "p_amount"}
+                receipt_no = f"OR{len(PAYMENTS) + 1:06d}"
+                PAYMENTS.append({
+                    "orno": receipt_no,
+                    "paydate": payload["p_paydate"],
+                    "amount": payload["p_amount"],
+                    "transno": payload["p_transno"],
+                    "is_deleted": False,
+                    "stamp": "ADD qa@example.com 2026-12-11 01:13 AM",
+                })
+                respond_json(route, receipt_no)
+            else:
+                respond_json(route, {"message": "Unexpected Sales request"}, 405)
+
         def auth_user_route(route):
             if route.request.method == "OPTIONS":
                 route.fulfill(status=204, headers=cors_headers())
@@ -371,6 +506,10 @@ def main():
         page.route("**/rest/v1/pricehist*", catalog_route)
         page.route("**/rest/v1/employee*", employee_route)
         page.route("**/rest/v1/department*", department_route)
+        page.route("**/rest/v1/job*", job_route)
+        page.route("**/rest/v1/sales*", sales_route)
+        page.route("**/rest/v1/payment*", sales_route)
+        page.route("**/rest/v1/rpc/*", sales_route)
         page.route(
             "**/auth/v1/logout*",
             lambda route: route.fulfill(status=204, headers=cors_headers()),
@@ -590,6 +729,99 @@ def main():
         page.locator("#fStatus").select_option("All")
         page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 2")
 
+        page.goto(BASE + "/html/jobs.html")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#rows tr').length === 1 || "
+            "document.querySelector('#loadError').hidden === false"
+        )
+        assert page.locator("#loadError").is_hidden()
+        assert "President" in page.locator("#rows tr").inner_text()
+        assert page.locator("#fDepartmentForm").count() == 0
+        assert page.locator("#fType").count() == 0
+        page.locator('a[href="#add"]').click()
+        page.locator("#fTitle").fill("Data Analyst")
+        page.locator("#jobForm button[type=submit]").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2"
+        )
+        created_job = next(item for item in JOBS if item["jobcode"] == "J001")
+        assert set(created_job) == {"jobcode", "jobdesc", "is_deleted", "stamp"}
+        page.locator("#rows tr").filter(has_text="J001").locator('a[href^="#edit/"]').click()
+        page.locator("#fTitle").fill("Data Auditor")
+        page.locator("#jobForm button[type=submit]").click()
+        page.wait_for_function("() => document.querySelector('#rows').innerText.includes('Data Auditor')")
+        assert created_job["jobdesc"] == "Data Auditor"
+
+        page.locator("#rows tr").filter(has_text="J001").locator('a[href^="#view/"]').click()
+        page.locator("#deleteJob").click()
+        page.locator("#confirmDeleteJob").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2"
+        )
+        assert created_job["is_deleted"] is True
+        page.locator("#fStatus").select_option("Deleted")
+        page.locator('[data-restore="J001"]').click()
+        page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 0")
+        assert created_job["is_deleted"] is False
+        page.locator("#fStatus").select_option("All")
+        page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 2")
+
+        page.goto(BASE + "/html/sales.html")
+        page.wait_for_function(
+            "() => document.querySelector('#salesLoadError').hidden === false || "
+            "document.querySelector('#countText').textContent !== 'Loading sales…'"
+        )
+        assert page.locator("#salesLoadError").is_hidden()
+        page.locator("#newSaleLink").click()
+        page.locator("#fDate").fill("2026-03-04")
+        page.locator("#fCustomer").select_option("C0001")
+        page.locator("#fEmployee").select_option("00001")
+        page.locator("#lineRows [data-product]").select_option("AK0001")
+        page.locator("#lineRows [data-quantity]").fill("2")
+        page.locator("#saveSale").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 1"
+        )
+        created_sale = next(item for item in SALES if item["transno"] == "TR000125")
+        assert set(created_sale) == {"transno", "salesdate", "custno", "empno", "is_deleted", "stamp"}
+        assert SALEDETAILS[0]["quantity"] == 2
+        assert "9.00" in page.locator("#rows tr").inner_text()
+
+        page.locator('#rows a[href^="#edit/"]').click()
+        page.locator("#lineRows [data-quantity]").fill("3")
+        page.locator("#saveSale").click()
+        page.wait_for_function("() => location.hash === '#list' && document.querySelector('#rows').innerText.includes('13.50')")
+        assert SALEDETAILS[0]["quantity"] == 3
+
+        page.locator('#rows a[href^="#edit/"]').click()
+        page.locator("#lineRows [data-toggle-line]").click()
+        assert page.locator("#lineRows [data-toggle-line]").inner_text() == "Restore"
+        page.locator("#saveSale").click()
+        page.wait_for_function("() => location.hash === '#list' && document.querySelector('#rows').innerText.includes('0.00')")
+        assert SALEDETAILS[0]["is_deleted"] is True
+
+        page.locator('#rows a[href^="#edit/"]').click()
+        page.locator("#lineRows [data-toggle-line]").click()
+        page.locator("#saveSale").click()
+        page.wait_for_function("() => location.hash === '#list' && document.querySelector('#rows').innerText.includes('13.50')")
+        assert SALEDETAILS[0]["is_deleted"] is False
+
+        page.locator('#rows a[href^="#payment/"]').click()
+        page.locator("#fAmount").fill("5.00")
+        page.locator("#savePayment").click()
+        page.wait_for_function("() => document.querySelectorAll('#paymentRows tr').length === 1")
+        assert PAYMENTS[0]["amount"] == 5
+        assert page.locator("#paymentBalance").inner_text() == "$8.50"
+        page.locator("#fAmount").fill("9.00")
+        page.locator("#savePayment").click()
+        assert "cannot exceed" in page.locator("#amountErr").inner_text().lower()
+
+        page.locator("#paymentView a.back").click()
+        page.wait_for_function("() => location.hash === '#list'")
+        page.locator("#customerBalancesTab").click()
+        page.wait_for_function("() => document.querySelectorAll('#customerBalanceRows tr').length > 0")
+        assert "$8.50" in page.locator("#customerBalanceRows").inner_text()
+
         page.locator("#out").click()
         page.wait_for_url("**/html/index.html#signin")
         assert page.evaluate("() => !sessionStorage.getItem('hopeUser')")
@@ -604,7 +836,7 @@ def main():
         assert page.locator("#dashboard.active").count() == 0
         assert not errors, "Browser errors: " + "; ".join(errors)
 
-        print("PASS Supabase auth/profile, customer/product/employee/department CRUD, archive/restore, session restore, and sign-out")
+        print("PASS Supabase auth/profile, customer/product/employee/department/job/sales flows, payment balances, session restore, and sign-out")
         context.close()
         browser.close()
 

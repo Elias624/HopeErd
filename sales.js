@@ -25,50 +25,18 @@ const canSaleDetailAdd = allows("SALEDET_ADD");
 const canSaleDetailEdit = allows("SALEDET_EDIT");
 const canSaleDetailDelete = allows("SALEDET_DELETE");
 
+const SALE_COLUMNS = "transno,salesdate,custno,empno,is_deleted,stamp";
+const DETAIL_COLUMNS = "transno,prodcode,quantity,is_deleted,stamp";
+const PAYMENT_COLUMNS = "orno,paydate,amount,transno,is_deleted,stamp";
+const CUSTOMER_COLUMNS = "custno,custname,is_deleted";
+const EMPLOYEE_COLUMNS = "empno,lastname,firstname,sepdate,is_deleted";
+const PRODUCT_COLUMNS = "prodcode,description,unit,is_deleted,stamp";
+const PRICE_COLUMNS = "effdate,prodcode,unitprice,is_deleted,stamp";
+
 document.getElementById("role").textContent = user ? user.role : "";
 document.getElementById("uname").textContent = user ? user.name : "";
 document.getElementById("out").onclick = () =>
   HopeSupabase.signOutAndRedirect("index.html#signin", document.getElementById("out"));
-const CUSTOMER_SEED = [
-  { no: "C-001", name: "Acme Corporation", status: "Active" },
-  { no: "C-002", name: "Globex Industries", status: "Active" },
-  { no: "C-003", name: "Initech LLC", status: "Active" },
-  { no: "C-004", name: "Umbrella Trading", status: "Inactive" },
-  { no: "C-005", name: "Stark Enterprises", status: "Active" },
-];
-const EMPLOYEE_SEED = [
-  { no: "E-001", firstName: "John", lastName: "Smith", separationDate: "" },
-  { no: "E-002", firstName: "Jane", lastName: "Smith", separationDate: "" },
-  { no: "E-003", firstName: "Don", lastName: "King", separationDate: "" },
-  { no: "E-004", firstName: "Floyd", lastName: "Jenskin", separationDate: "" },
-  { no: "E-005", firstName: "Maggie", lastName: "Zulueta", separationDate: "2011-03-30" },
-];
-const PRODUCT_SEED = [
-  { code: "P-001", name: "Industrial Widget A", sku: "IW-A100", unit: "pcs", status: "Active",
-    prices: [{ date: "2025-03-01", price: 12.5 }, { date: "2026-01-01", price: 13.75 }] },
-  { code: "P-002", name: "Steel Bracket Heavy", sku: "SB-H200", unit: "pcs", status: "Active",
-    prices: [{ date: "2025-05-01", price: 48.5 }] },
-  { code: "P-003", name: "Lubricant Oil 5L", sku: "LO-5L300", unit: "can", status: "Active",
-    prices: [{ date: "2024-09-01", price: 24 }, { date: "2025-06-01", price: 26.5 },
-      { date: "2026-02-01", price: 28 }, { date: "2026-12-01", price: 30 }] },
-  { code: "P-005", name: "Copper Wire 2.5mm", sku: "CW-25500", unit: "meter", status: "Active",
-    prices: [{ date: "2025-08-01", price: 2.35 }] },
-];
-const SALES_SEED = [
-  { no: "TR000001", date: "2026-10-01", customerNo: "C-001", employeeNo: "E-002", items: [{ productCode: "P-001", quantity: 2 }] },
-  { no: "TR000002", date: "2026-10-02", customerNo: "C-003", employeeNo: "E-001", items: [{ productCode: "P-003", quantity: 1 }] },
-  { no: "TR000003", date: "2026-10-03", customerNo: "C-002", employeeNo: "E-003", items: [{ productCode: "P-002", quantity: 3 }] },
-];
-
-function storedArray(key, fallback) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) || "null");
-    return Array.isArray(saved) ? saved : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function isDeleted(record) {
   return Boolean(record && (record.isDeleted || record.is_deleted));
 }
@@ -89,20 +57,21 @@ function makeStamp(action) {
 }
 
 const recordStamp = record => record.stamp || "—";
-const allCustomers = storedArray("hopeCustomers", CUSTOMER_SEED).filter(customer => !isDeleted(customer));
-const customers = allCustomers.filter(customer => customer.status !== "Inactive");
-const employees = storedArray("hopeEmployees", EMPLOYEE_SEED).filter(employee => !employee.separationDate && !employee.isDeleted);
-const allProducts = storedArray("hopeProducts", PRODUCT_SEED).filter(product => !isDeleted(product));
-const products = allProducts.filter(product => product.status === "Active");
-let sales = storedArray("hopeSales", SALES_SEED);
-let payments = storedArray("hopePayments", []);
-let auditSalesSnapshot = HopeAudit.clone(sales);
-let auditPaymentsSnapshot = HopeAudit.clone(payments);
+let allCustomers = [];
+let customers = [];
+let allEmployees = [];
+let employees = [];
+let allProducts = [];
+let products = [];
+let sales = [];
+let payments = [];
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+let dataReady = false;
+let loadError = "";
 const customerName = no => allCustomers.find(customer => customer.no === no)?.name || "Unknown customer";
 const employeeName = no => {
-  const employee = employees.find(item => item.no === no);
+  const employee = allEmployees.find(item => item.no === no);
   return employee ? `${employee.firstName} ${employee.lastName}` : "Unknown salesperson";
 };
 const now = new Date();
@@ -129,6 +98,109 @@ const productPriceAsOf = (code, date) => {
 const money = amount => `$${Number(amount).toFixed(2)}`;
 const cents = amount => Math.round(Number(amount) * 100);
 
+async function loadSales(options = {}) {
+  dataReady = false;
+  loadError = "";
+  $("salesLoadError").hidden = true;
+  $("countText").textContent = "Loading sales…";
+
+  let loaded = false;
+  try {
+    const client = await HopeSupabase.getClient();
+    const results = await Promise.all([
+      client.from("customer").select(CUSTOMER_COLUMNS).order("custno"),
+      client.from("employee").select(EMPLOYEE_COLUMNS).order("empno"),
+      client.from("product").select(PRODUCT_COLUMNS).order("prodcode"),
+      client.from("pricehist").select(PRICE_COLUMNS).order("effdate"),
+      client.from("sales").select(SALE_COLUMNS).order("transno"),
+      client.from("salesdetail").select(DETAIL_COLUMNS).order("transno"),
+      client.from("payment").select(PAYMENT_COLUMNS).order("orno"),
+    ]);
+    const failedResult = results.find(result => result.error);
+    if (failedResult) throw new Error(failedResult.error.message);
+
+    const [customerResult, employeeResult, productResult, priceResult, saleResult, detailResult, paymentResult] = results;
+    allCustomers = (customerResult.data || []).map(row => ({
+      no: row.custno,
+      name: row.custname || "",
+      is_deleted: Boolean(row.is_deleted),
+    }));
+    customers = allCustomers.filter(customer => !isDeleted(customer));
+    allEmployees = (employeeResult.data || []).map(row => ({
+      no: row.empno,
+      firstName: row.firstname || "",
+      lastName: row.lastname || "",
+      separationDate: row.sepdate || "",
+      isDeleted: Boolean(row.is_deleted),
+    }));
+    employees = allEmployees.filter(employee => !employee.separationDate && !isDeleted(employee));
+
+    const pricesByProduct = new Map();
+    (priceResult.data || []).forEach(row => {
+      const prices = pricesByProduct.get(row.prodcode) || [];
+      prices.push({
+        date: String(row.effdate),
+        price: Number(row.unitprice),
+        is_deleted: Boolean(row.is_deleted),
+      });
+      pricesByProduct.set(row.prodcode, prices);
+    });
+    allProducts = (productResult.data || []).map(row => ({
+      code: row.prodcode,
+      name: row.description || "",
+      unit: row.unit || "",
+      is_deleted: Boolean(row.is_deleted),
+      stamp: row.stamp || "",
+      prices: pricesByProduct.get(row.prodcode) || [],
+    }));
+    products = allProducts.filter(product => !isDeleted(product));
+
+    const detailsBySale = new Map();
+    (detailResult.data || []).forEach(row => {
+      const items = detailsBySale.get(row.transno) || [];
+      items.push({
+        productCode: row.prodcode,
+        quantity: Number(row.quantity),
+        is_deleted: Boolean(row.is_deleted),
+        stamp: row.stamp || "",
+      });
+      detailsBySale.set(row.transno, items);
+    });
+    sales = (saleResult.data || []).map(row => ({
+      no: row.transno,
+      date: row.salesdate || "",
+      customerNo: row.custno || "",
+      employeeNo: row.empno || "",
+      is_deleted: Boolean(row.is_deleted),
+      stamp: row.stamp || "",
+      items: detailsBySale.get(row.transno) || [],
+    }));
+    payments = (paymentResult.data || []).map(row => ({
+      orNo: row.orno,
+      payDate: row.paydate || "",
+      amount: Number(row.amount),
+      transNo: row.transno,
+      is_deleted: Boolean(row.is_deleted),
+      stamp: row.stamp || "",
+    }));
+    loaded = true;
+  } catch (error) {
+    allCustomers = [];
+    customers = [];
+    allEmployees = [];
+    employees = [];
+    allProducts = [];
+    products = [];
+    sales = [];
+    payments = [];
+    loadError = `Unable to load Sales data from Supabase: ${error.message || "Unknown error."}`;
+  } finally {
+    dataReady = true;
+    if (options.route !== false) route();
+  }
+  return loaded;
+}
+
 function itemValues(item) {
   return {
     productCode: item.productCode || item.prodCode || "",
@@ -141,16 +213,6 @@ function itemValues(item) {
     originalQuantity: item.quantity ?? 1,
     originalIsDeleted: isDeleted(item),
   };
-}
-
-function nextTransactionNo() {
-  const maxNo = Math.max(0, ...sales.map(sale => Number(String(sale.no).match(/^TR(\d{6})$/)?.[1]) || 0));
-  return `TR${String(maxNo + 1).padStart(6, "0")}`;
-}
-
-function nextReceiptNo() {
-  const maxNo = Math.max(0, ...payments.map(payment => Number(String(payment.orNo).match(/^OR(\d{6})$/)?.[1]) || 0));
-  return `OR${String(maxNo + 1).padStart(6, "0")}`;
 }
 
 function saleTotalCents(sale) {
@@ -182,6 +244,14 @@ function paidCents(saleNo) {
 
 function route() {
   const [page, id] = (location.hash.replace("#", "") || "list").split("/");
+  if (!dataReady) {
+    showList();
+    return;
+  }
+  if (loadError && page !== "list") {
+    location.hash = "#list";
+    return;
+  }
   $("listView").hidden = page === "add" || page === "edit" || page === "payment";
   $("formView").hidden = page !== "add" && page !== "edit";
   $("paymentView").hidden = page !== "payment";
@@ -230,6 +300,19 @@ function showSalesList(mode) {
   salesListMode = mode;
   $("crumb").textContent = "Sales";
   $("pageTitle").textContent = "Sales";
+  $("salesLoadError").hidden = !loadError;
+  $("salesLoadErrorText").textContent = loadError;
+  $("retrySales").onclick = () => loadSales();
+  if (!dataReady || loadError) {
+    $("newSaleLink").hidden = true;
+    $("rows").innerHTML = "";
+    $("customerBalanceRows").innerHTML = "";
+    $("totalCount").textContent = "0";
+    $("countText").textContent = dataReady ? "Sales could not be loaded." : "Loading sales…";
+    $("empty").hidden = true;
+    $("customerBalanceEmpty").hidden = true;
+    return;
+  }
   $("newSaleLink").hidden = !canSaleAdd || !canSaleDetailAdd;
   $("fSaleStatus").querySelector('option[value="Deleted"]').hidden = !canSaleDelete;
   $("fSaleStatus").querySelector('option[value="All"]').hidden = !canSaleDelete;
@@ -329,7 +412,7 @@ function confirmSaleStatusChange(saleNo, shouldDelete) {
     <button class="btn btn-light sm" type="button" data-cancel-sale-action>Cancel</button></div>`;
 }
 
-function updateSaleStatus(saleNo, shouldDelete) {
+async function updateSaleStatus(saleNo, shouldDelete) {
   const sale = sales.find(item => item.no === saleNo);
   if (!sale || !canSaleDelete) {
     toast("Sale Delete right is required.");
@@ -345,21 +428,27 @@ function updateSaleStatus(saleNo, shouldDelete) {
     toast("Delete active sale details and payments before deleting the sale.");
     return;
   }
-  const updatedSale = { ...sale, isDeleted: shouldDelete, stamp: makeStamp(shouldDelete ? "DELETE" : "RESTORE") };
-  if (Object.prototype.hasOwnProperty.call(sale, "is_deleted")) updatedSale.is_deleted = shouldDelete;
-  const nextSales = sales.map(item => item.no === sale.no ? updatedSale : item);
+  const beforeSales = HopeAudit.clone(sales);
   try {
-    localStorage.setItem("hopeSales", JSON.stringify(nextSales));
-  } catch {
-    toast("Unable to update the sale in this browser. Check available storage and try again.");
-    return;
+    const client = await HopeSupabase.getClient();
+    const { error } = await client.from("sales")
+      .update({ is_deleted: shouldDelete })
+      .eq("transno", saleNo)
+      .select(SALE_COLUMNS)
+      .single();
+    if (error) throw new Error(error.message);
+    if (!await loadSales({ route: false })) {
+      showList();
+      toast("Sale status was saved, but the updated Sales data could not be reloaded.");
+      return;
+    }
+    HopeAudit.recordSalesChanges(beforeSales, sales);
+    $("saleConfirm").innerHTML = "";
+    showList();
+    toast(shouldDelete ? "Sale deleted." : "Sale restored.");
+  } catch (error) {
+    toast(`Unable to ${shouldDelete ? "delete" : "restore"} sale: ${error.message || "Unknown error."}`);
   }
-  HopeAudit.recordSalesChanges(auditSalesSnapshot, nextSales);
-  auditSalesSnapshot = HopeAudit.clone(nextSales);
-  sales = nextSales;
-  $("saleConfirm").innerHTML = "";
-  showList();
-  toast(shouldDelete ? "Sale deleted." : "Sale restored.");
 }
 
 function customerFinancials(transactions) {
@@ -449,7 +538,7 @@ function showPayments(sale) {
     <td><b>${esc(payment.orNo)}</b></td><td>${esc(payment.payDate)}</td><td class="num">${money(payment.amount)}</td>
   </tr>`).join("");
   $("paymentEmpty").hidden = salePayments.length > 0;
-  $("fReceipt").value = nextReceiptNo();
+  $("fReceipt").value = "Assigned when saved";
   $("fPaymentDate").value = today;
   $("fAmount").value = "";
   $("fAmount").max = balance === null ? "" : (balance / 100).toFixed(2);
@@ -477,12 +566,18 @@ function showForm(sale) {
       ? "This sale is deleted. Restore it from the sales list before making changes."
       : "Update sale information and manage detail lines according to your assigned rights."
     : "Enter the transaction header and line items.";
-  $("fNo").value = isEditing ? sale.no : nextTransactionNo();
+  $("fNo").value = isEditing ? sale.no : "Assigned when saved";
   $("fDate").value = isEditing ? sale.date : today;
-  $("fCustomer").innerHTML = `<option value="">Select a customer</option>${customers.map(customer =>
-    `<option value="${esc(customer.no)}">${esc(customer.name)} (${esc(customer.no)})</option>`).join("")}`;
-  $("fEmployee").innerHTML = `<option value="">Select a salesperson</option>${employees.map(employee =>
-    `<option value="${esc(employee.no)}">${esc(employee.firstName)} ${esc(employee.lastName)} (${esc(employee.no)})</option>`).join("")}`;
+  const currentCustomer = isEditing ? allCustomers.find(customer => customer.no === sale.customerNo) : null;
+  const currentEmployee = isEditing ? allEmployees.find(employee => employee.no === sale.employeeNo) : null;
+  const customerOptions = customers.map(customer =>
+    `<option value="${esc(customer.no)}">${esc(customer.name)} (${esc(customer.no)})</option>`).join("");
+  $("fCustomer").innerHTML = `<option value="">Select a customer</option>${customerOptions}${currentCustomer && !customers.some(customer => customer.no === currentCustomer.no)
+    ? `<option value="${esc(currentCustomer.no)}" disabled>${esc(currentCustomer.name)} (${esc(currentCustomer.no)}) · unavailable</option>` : ""}`;
+  const employeeOptions = employees.map(employee =>
+    `<option value="${esc(employee.no)}">${esc(employee.firstName)} ${esc(employee.lastName)} (${esc(employee.no)})</option>`).join("");
+  $("fEmployee").innerHTML = `<option value="">Select a salesperson</option>${employeeOptions}${currentEmployee && !employees.some(employee => employee.no === currentEmployee.no)
+    ? `<option value="${esc(currentEmployee.no)}" disabled>${esc(currentEmployee.firstName)} ${esc(currentEmployee.lastName)} (${esc(currentEmployee.no)}) · inactive</option>` : ""}`;
   $("fCustomer").value = isEditing ? sale.customerNo : "";
   $("fEmployee").value = isEditing ? sale.employeeNo : "";
   ["fDate", "fCustomer", "fEmployee"].forEach(id => { $(id).disabled = !canEditHeader; });
@@ -638,7 +733,7 @@ $("lineRows").addEventListener("click", event => {
   renderLineItems();
 });
 
-$("saleForm").addEventListener("submit", event => {
+$("saleForm").addEventListener("submit", async event => {
   event.preventDefault();
   const date = $("fDate").value;
   const customerNo = $("fCustomer").value;
@@ -682,7 +777,10 @@ $("saleForm").addEventListener("submit", event => {
   const activeItems = formItems.filter(item => !isDeleted(item));
   $("lineSummary").textContent = activeItems.length || isEditing ? "" : "Add at least one sale item.";
   let validItems = activeItems.length > 0 || isEditing;
-  const seenProducts = new Set();
+  const productCounts = new Map();
+  formItems.forEach(item => {
+    if (item.productCode) productCounts.set(item.productCode, (productCounts.get(item.productCode) || 0) + 1);
+  });
   $("lineRows").querySelectorAll("[data-line]").forEach((row, index) => {
     const item = formItems[index];
     if (isDeleted(item)) return;
@@ -690,8 +788,8 @@ $("saleForm").addEventListener("submit", event => {
     const productErr = !item.productCode ? "Select a product." : "";
     const quantityErr = !Number.isFinite(quantity) || quantity <= 0 || quantity > 99999999.99
       ? "Enter a quantity greater than 0 (up to 99,999,999.99)." : "";
-    const duplicateErr = item.productCode && seenProducts.has(item.productCode) ? "A product can only appear once per sale." : "";
-    if (item.productCode) seenProducts.add(item.productCode);
+    const duplicateErr = item.productCode && productCounts.get(item.productCode) > 1
+      ? "A product can only appear once per sale; edit or restore its existing line." : "";
     const priceErr = item.productCode && productPriceAsOf(item.productCode, date) === null
       ? "No unit price is available for this product on the sale date." : "";
     row.querySelector("[data-product-error]").textContent = productErr || duplicateErr;
@@ -748,24 +846,45 @@ $("saleForm").addEventListener("submit", event => {
     $("lineSummary").textContent = "Sale total cannot be less than payments already recorded.";
     return;
   }
-  const nextSales = editingSale
-    ? sales.map(sale => sale.no === editingSale.no ? updatedSale : sale)
-    : [...sales, updatedSale];
+  const details = formItems.map(item => ({
+    original_prodcode: item.isNew ? null : item.originalProductCode,
+    prodcode: item.productCode,
+    quantity: Number(item.quantity),
+    is_deleted: isDeleted(item),
+  }));
+  const beforeSales = HopeAudit.clone(sales);
+  const saveButton = $("saveSale");
+  saveButton.disabled = true;
   try {
-    localStorage.setItem("hopeSales", JSON.stringify(nextSales));
-  } catch {
-    toast("Unable to save the sale in this browser. Check available storage and try again.");
-    return;
+    const client = await HopeSupabase.getClient();
+    const { data: transactionNo, error } = await client.rpc("save_sale", {
+      p_transno: isEditing ? editingSale.no : null,
+      p_salesdate: date,
+      p_custno: customerNo,
+      p_empno: employeeNo,
+      p_details: details,
+    });
+    if (error) throw new Error(error.message);
+    if (!transactionNo) throw new Error("Supabase did not return the saved transaction number.");
+
+    if (!await loadSales({ route: false })) {
+      location.hash = "#list";
+      showList();
+      toast("Sale was saved, but the updated Sales data could not be reloaded.");
+      return;
+    }
+    HopeAudit.recordSalesChanges(beforeSales, sales);
+    location.hash = "#list";
+    toast(isEditing ? `Sale ${transactionNo} updated.` : `Sale ${transactionNo} saved.`);
+    showList();
+  } catch (error) {
+    $("lineSummary").textContent = `Unable to save sale: ${error.message || "Unknown error."}`;
+  } finally {
+    saveButton.disabled = false;
   }
-  HopeAudit.recordSalesChanges(auditSalesSnapshot, nextSales);
-  auditSalesSnapshot = HopeAudit.clone(nextSales);
-  sales = nextSales;
-  location.hash = "#list";
-  toast(editingSale ? "Sale details saved." : "Sale saved.");
-  showList();
 });
 
-$("paymentForm").addEventListener("submit", event => {
+$("paymentForm").addEventListener("submit", async event => {
   event.preventDefault();
   if (!canSaleEdit) {
     toast("Sale Edit right is required to record payments.");
@@ -789,23 +908,39 @@ $("paymentForm").addEventListener("submit", event => {
   $("amountErr").textContent = amountError;
   if (!date || amountError) return;
 
-  const nextPayments = [...payments, {
-    orNo: $("fReceipt").value,
-    payDate: date,
-    amount: amountCents / 100,
-    transNo: paymentSale.no,
-  }];
+  const beforePayments = HopeAudit.clone(payments);
+  const saveButton = $("savePayment");
+  saveButton.disabled = true;
   try {
-    localStorage.setItem("hopePayments", JSON.stringify(nextPayments));
-  } catch {
-    toast("Unable to save the payment in this browser. Check available storage and try again.");
-    return;
+    const client = await HopeSupabase.getClient();
+    const { data: receiptNo, error } = await client.rpc("record_sale_payment", {
+      p_transno: paymentSale.no,
+      p_paydate: date,
+      p_amount: amountCents / 100,
+    });
+    if (error) throw new Error(error.message);
+    if (!receiptNo) throw new Error("Supabase did not return the saved receipt number.");
+
+    if (!await loadSales({ route: false })) {
+      location.hash = "#list";
+      showList();
+      toast("Payment was saved, but the updated Sales data could not be reloaded.");
+      return;
+    }
+    HopeAudit.recordCollectionChanges("payment", beforePayments, payments, payment => payment.orNo);
+    paymentSale = sales.find(sale => sale.no === paymentSale.no);
+    if (!paymentSale) {
+      location.hash = "#list";
+      toast("Payment was saved, but its transaction could not be reloaded.");
+      return;
+    }
+    toast(`Payment ${receiptNo} recorded.`);
+    showPayments(paymentSale);
+  } catch (error) {
+    $("amountErr").textContent = `Unable to record payment: ${error.message || "Unknown error."}`;
+  } finally {
+    saveButton.disabled = false;
   }
-  HopeAudit.recordCollectionChanges("payment", auditPaymentsSnapshot, nextPayments, payment => payment.orNo);
-  auditPaymentsSnapshot = HopeAudit.clone(nextPayments);
-  payments = nextPayments;
-  toast("Payment recorded.");
-  showPayments(paymentSale);
 });
 
-route();
+loadSales();
