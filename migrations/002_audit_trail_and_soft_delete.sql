@@ -1,4 +1,4 @@
-- 002: Audit trail + soft delete, exactly as in HopeDB_audit.sql.
+-- 002: Audit trail + soft delete, exactly as in HopeDB_audit.sql.
 -- Adds is_deleted + stamp to the 10 Hope tables, audit_log, triggers, and <table>_active views.
 
 -- =====================================================================
