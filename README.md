@@ -59,9 +59,9 @@ python run_migrations.py --test
 (`005` runs before the seed on purpose, so password hashes are never copied into `audit_log`.)
 
 ## Superadmin accounts
-Migration 006 seeds legacy `app_user` rows with random, unusable password hashes. The current
-browser login reads roles from `public.profiles`, not those rows. Each Supabase Auth user needs
-a matching profile whose `id` is the Auth user UUID and whose `role` is `Admin` or `Superadmin`.
+Migration 006 creates one Superadmin profile per team member with a random, unusable password
+hash. Create or invite the matching user in Supabase Auth and link its Auth user ID as described
+below; there is no shared default password.
 
 
 ## Soft delete and the audit trail
@@ -79,35 +79,18 @@ prototype-only logging and storage, not a secure production audit system.
 
 ## Supabase browser client
 The static pages load `js/supabase.js`, which exposes `window.HopeSupabase`. The sign-in page
-uses Supabase Auth email/password login and reads `id`, `full_name`, and `role` from the signed-in
-user's `public.profiles` row. The profile ID must match the Supabase Auth user UUID. Disable
-public sign-ups and invite users through **Authentication → Users**. The legacy
-`db/supabase_auth_profile.sql` file targets `app_user` and `get_my_app_profile()`; it is not used
-by the current `profiles`-based browser login.
+uses Supabase Auth email/password login and reads the signed-in user's Hope ERP role and rights
+through `get_my_app_profile()`. Run `db/supabase_auth_profile.sql` in the
+Supabase SQL Editor, disable public sign-ups, invite each user under **Authentication → Users**,
+then link each confirmed Auth user to the existing `app_user` row with the SQL example at the
+bottom of that file. Login requires an active, unblocked `app_user` account with a matching
+linked Auth user. Existing `app_user.password_hash` values are not Supabase Auth passwords.
 
 The browser uses the project's publishable key, which is intended to be public. Never put a
-`service_role` or secret key in browser code. Add the app URL to Supabase Auth's allowed redirect
-URLs for password-reset links to work.
-
-## Supabase customer table
-After applying migrations `001` and `002`, run `db/supabase_customers.sql` in the Supabase SQL
-Editor. It keeps the customer table to `custno`, `custname`, `address`, `payterm`, `is_deleted`,
-and `stamp`, adds database-generated customer numbers, and configures row-level security.
-Authenticated users can read active customers; inserts, edits, archiving, and restoring require an
-`Admin` or `Superadmin` role in `public.profiles`.
-
-## Supabase product catalog
-After applying migrations `001` and `002`, run `db/supabase_products.sql` in the Supabase SQL
-Editor. The Products page reads and writes only `product(prodcode, description, unit, is_deleted,
-stamp)` and `pricehist(effdate, prodcode, unitprice, is_deleted, stamp)`. Product codes are
-generated in the database; price history is keyed by product and effective date. Authenticated
-users can read active products and prices, while product and price changes, archive, and restore
-require an `Admin` or `Superadmin` role in `public.profiles`. Database triggers maintain stamps
-and append audit rows. A product cannot be archived while active sales details or price-history
-rows reference it. Apply the setup SQL before opening the connected Products page.
-
-Customer and product records are read and written in Supabase; other module CRUD still uses
-localStorage.
+`service_role` or secret key in browser code. The profile RPC runs with restricted privileges;
+it does not grant direct table access to `anon`. The existing module CRUD still uses localStorage
+and is not yet synced to Supabase. Add the app URL to Supabase Auth's allowed redirect URLs for
+password-reset links to work.
 
 ## Recording the logged-in user
 The backend must say who is logged in, **inside the same transaction** as the change:
