@@ -3,7 +3,7 @@
 **Scrum Master:** Resa Tulauan
 **Team:** Resa Tulauan, Rhian Burasca, Katrice Bughaw, Archie Deloya, Cassandra Garbosa
 **Project length:** 4 sprints × 2 weeks (8 weeks)
-**Agreed on:** ____ (fill in the date the team accepts this file)
+**Agreed on:** November 27,2026
 
 ## 1. Working agreement
 
