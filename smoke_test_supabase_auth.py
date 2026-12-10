@@ -1,0 +1,416 @@
+r"""Smoke-test Supabase Auth UI flows with mocked Auth and profile API responses.
+
+Run while the app server is running:
+  python tests\smoke\smoke_test_supabase_auth.py http://localhost:8000
+"""
+import base64
+import json
+import sys
+import time
+from urllib.parse import parse_qs, urlparse
+from playwright.sync_api import sync_playwright
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
+USER_ID = "11111111-2222-4333-8444-555555555555"
+EMAIL = "qa@example.com"
+PASSWORD = "CorrectPass1!"
+CUSTOMERS = [{
+    "custno": "C0001",
+    "custname": "Acme Corporation",
+    "address": "123 Main St",
+    "payterm": "30D",
+    "is_deleted": False,
+    "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
+}]
+PRODUCTS = [{
+    "prodcode": "AK0001",
+    "description": "Widget",
+    "unit": "pc",
+    "is_deleted": False,
+    "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
+}]
+PRICEHIST = [{
+    "effdate": "2020-01-01",
+    "prodcode": "AK0001",
+    "unitprice": 4.5,
+    "is_deleted": False,
+    "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
+}]
+
+
+def cors_headers():
+    return {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info, prefer, range, range-unit",
+        "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    }
+
+
+def respond_json(route, data, status=200):
+    route.fulfill(
+        status=status,
+        content_type="application/json",
+        headers=cors_headers(),
+        body=json.dumps(data),
+    )
+
+
+def b64url(value):
+    encoded = base64.urlsafe_b64encode(json.dumps(value).encode()).decode()
+    return encoded.rstrip("=")
+
+
+def make_token():
+    now = int(time.time())
+    return ".".join([
+        b64url({"alg": "HS256", "typ": "JWT"}),
+        b64url({
+            "sub": USER_ID,
+            "aud": "authenticated",
+            "role": "authenticated",
+            "email": EMAIL,
+            "iat": now,
+            "exp": now + 3600,
+        }),
+        "test-signature",
+    ])
+
+
+def main():
+    errors = []
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        token = make_token()
+
+        def auth_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+            body = route.request.post_data_json
+            if body.get("password") != PASSWORD:
+                respond_json(route, {"code": "invalid_credentials", "message": "Invalid login credentials"}, 400)
+                return
+
+            now = int(time.time())
+            respond_json(
+                route,
+                {
+                    "access_token": token,
+                    "token_type": "bearer",
+                    "expires_in": 3600,
+                    "expires_at": now + 3600,
+                    "refresh_token": "mock-refresh-token",
+                    "user": {
+                        "id": USER_ID,
+                        "aud": "authenticated",
+                        "role": "authenticated",
+                        "email": EMAIL,
+                        "email_confirmed_at": "2026-01-01T00:00:00Z",
+                        "app_metadata": {"provider": "email", "providers": ["email"]},
+                        "user_metadata": {},
+                        "created_at": "2026-01-01T00:00:00Z",
+                        "updated_at": "2026-01-01T00:00:00Z",
+                    },
+                },
+            )
+
+        def customer_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+            query = parse_qs(urlparse(route.request.url).query)
+            if route.request.method == "GET":
+                assert query.get("select") == ["custno,custname,address,payterm,is_deleted,stamp"]
+                respond_json(route, CUSTOMERS)
+            elif route.request.method == "POST":
+                assert set(route.request.post_data_json) == {"custname", "address", "payterm"}
+                assert route.request.post_data_json["payterm"] == "30D"
+                inserted = {
+                    **route.request.post_data_json,
+                    "custno": "C0002",
+                    "is_deleted": False,
+                    "stamp": "ADD qa@example.com 2026-12-11 01:00 AM",
+                }
+                CUSTOMERS.append(inserted)
+                respond_json(route, inserted)
+            elif route.request.method == "PATCH":
+                customer_no = query.get("custno", [""])[0].replace("eq.", "")
+                existing = next(customer for customer in CUSTOMERS if customer["custno"] == customer_no)
+                patch = route.request.post_data_json
+                assert set(patch) in ({"custname", "address", "payterm"}, {"is_deleted"})
+                was_deleted = existing["is_deleted"]
+                existing.update(patch)
+                action = (
+                    "DELETE" if not was_deleted and existing["is_deleted"]
+                    else "RESTORE" if was_deleted and not existing["is_deleted"]
+                    else "EDIT"
+                )
+                existing["stamp"] = f"{action} qa@example.com 2026-12-11 01:01 AM"
+                respond_json(route, existing)
+            else:
+                respond_json(route, {"message": "Unexpected customer request"}, 405)
+
+        def catalog_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+
+            table = urlparse(route.request.url).path.rsplit("/", 1)[-1]
+            rows = PRODUCTS if table == "product" else PRICEHIST
+            query = parse_qs(urlparse(route.request.url).query)
+            if route.request.method == "GET":
+                expected_columns = (
+                    "prodcode,description,unit,is_deleted,stamp"
+                    if table == "product"
+                    else "effdate,prodcode,unitprice,is_deleted,stamp"
+                )
+                assert query.get("select") == [expected_columns]
+                result = list(rows)
+                for column in ("prodcode", "effdate"):
+                    filter_value = query.get(column, [""])[0]
+                    if filter_value.startswith("eq."):
+                        result = [row for row in result if row[column] == filter_value[3:]]
+                respond_json(route, result)
+            elif route.request.method == "POST":
+                payload = route.request.post_data_json
+                if table == "product":
+                    assert set(payload) == {"description", "unit"}
+                    inserted = {
+                        **payload,
+                        "prodcode": "P00001",
+                        "is_deleted": False,
+                        "stamp": "ADD qa@example.com 2026-12-11 01:02 AM",
+                    }
+                    PRODUCTS.append(inserted)
+                    if "application/vnd.pgrst.object+json" in route.request.headers.get("accept", ""):
+                        respond_json(route, inserted)
+                    else:
+                        respond_json(route, [inserted], 201)
+                else:
+                    assert set(payload) == {"effdate", "prodcode", "unitprice"}
+                    inserted = {
+                        **payload,
+                        "is_deleted": False,
+                        "stamp": "ADD qa@example.com 2026-12-11 01:03 AM",
+                    }
+                    PRICEHIST.append(inserted)
+                    respond_json(route, [inserted], 201)
+            elif route.request.method == "PATCH":
+                matching_rows = list(rows)
+                for column in ("prodcode", "effdate"):
+                    filter_value = query.get(column, [""])[0]
+                    if filter_value.startswith("eq."):
+                        matching_rows = [row for row in matching_rows if row[column] == filter_value[3:]]
+                patch = route.request.post_data_json
+                allowed = {"description", "unit", "is_deleted"} if table == "product" else {"effdate", "unitprice", "is_deleted"}
+                assert set(patch).issubset(allowed)
+                if table == "product" and patch.get("is_deleted") is True and any(
+                    price["prodcode"] == matching_rows[0]["prodcode"] and not price["is_deleted"]
+                    for price in PRICEHIST
+                ):
+                    respond_json(route, {"message": "Cannot delete product row: active related records still exist."}, 400)
+                    return
+                for row in matching_rows:
+                    was_deleted = row["is_deleted"]
+                    row.update(patch)
+                    action = (
+                        "DELETE" if not was_deleted and row["is_deleted"]
+                        else "RESTORE" if was_deleted and not row["is_deleted"]
+                        else "EDIT"
+                    )
+                    row["stamp"] = f"{action} qa@example.com 2026-12-11 01:04 AM"
+                route.fulfill(status=204, headers=cors_headers())
+            else:
+                respond_json(route, {"message": "Unexpected catalog request"}, 405)
+
+        def auth_user_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+            respond_json(route, {
+                "id": USER_ID,
+                "aud": "authenticated",
+                "role": "authenticated",
+                "email": EMAIL,
+                "email_confirmed_at": "2026-01-01T00:00:00Z",
+                "app_metadata": {"provider": "email", "providers": ["email"]},
+                "user_metadata": {},
+            })
+
+        def profile_route(route):
+            if route.request.method == "OPTIONS":
+                route.fulfill(status=204, headers=cors_headers())
+                return
+            respond_json(route, {
+                "id": USER_ID,
+                "full_name": "QA User",
+                "role": "Superadmin",
+            })
+
+        page.route("**/auth/v1/token*", auth_route)
+        page.route("**/auth/v1/user*", auth_user_route)
+        page.route("**/rest/v1/profiles*", profile_route)
+        page.route("**/rest/v1/customer*", customer_route)
+        page.route("**/rest/v1/product*", catalog_route)
+        page.route("**/rest/v1/pricehist*", catalog_route)
+        page.route(
+            "**/auth/v1/logout*",
+            lambda route: route.fulfill(status=204, headers=cors_headers()),
+        )
+
+        page.goto(BASE + "/html/index.html#signin")
+        page.evaluate("() => { localStorage.clear(); sessionStorage.clear(); }")
+        page.reload()
+        page.wait_for_selector("#signin.active")
+        assert page.locator(".chip").count() == 0
+        assert page.locator("#registerForm").count() == 0
+
+        page.locator("#siEmail").fill(EMAIL)
+        page.locator("#siPass").fill(PASSWORD)
+        page.locator("#signinForm button[type=submit]").click()
+        page.wait_for_selector("#dashboard.active")
+        assert page.locator("#dashName").inner_text() == "QA User"
+        assert page.locator("#dashRole").inner_text() == "Superadmin"
+        assert page.evaluate("() => sessionStorage.getItem('hopeUser') !== null")
+        assert page.evaluate("() => Object.keys(sessionStorage).some(key => key.includes('auth-token'))")
+        assert not page.evaluate("() => localStorage.getItem('hopeUser')")
+
+        page.reload()
+        page.wait_for_selector("#dashboard.active")
+        assert page.locator("#dashName").inner_text() == "QA User"
+
+        page.goto(BASE + "/html/customers.html")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#rows tr').length === 1 || "
+            "document.querySelector('#loadError').hidden === false"
+        )
+        assert page.locator("#loadError").is_hidden()
+        assert "Acme Corporation" in page.locator("#rows tr").inner_text()
+
+        page.locator('a[href="#add"]').click()
+        page.locator("#fName").fill("Globex Industries")
+        page.locator("#fAddr").fill("456 Oak Ave")
+        page.locator("#fPay").select_option(label="Net 30")
+        page.locator("#custForm button[type=submit]").click()
+        page.wait_for_function("() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2")
+        customer_row = page.locator("#rows tr").filter(has_text="C0002")
+        assert "Globex Industries" in customer_row.inner_text()
+        assert CUSTOMERS[1]["payterm"] == "30D"
+        assert set(CUSTOMERS[1]) == {"custno", "custname", "address", "payterm", "is_deleted", "stamp"}
+
+        customer_row.locator('a[href^="#edit/"]').click()
+        page.locator("#fName").fill("Globex Updated")
+        page.locator("#custForm button[type=submit]").click()
+        page.wait_for_function("() => document.querySelector('#rows').innerText.includes('Globex Updated')")
+        assert CUSTOMERS[1]["custname"] == "Globex Updated"
+
+        page.locator("#rows tr").filter(has_text="C0002").locator('a[href^="#view/"]').click()
+        page.locator("#delBtn").click()
+        page.locator("#yes").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 1"
+        )
+        assert CUSTOMERS[1]["is_deleted"] is True
+        assert CUSTOMERS[1]["custno"] == "C0002"
+
+        page.locator("#fStatus").select_option("Deleted")
+        page.locator("#rows tr").filter(has_text="C0002").locator('a[href^="#view/"]').click()
+        page.locator("#restoreBtn").click()
+        page.locator("#yes").click()
+        page.wait_for_function("() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 0")
+        assert CUSTOMERS[1]["is_deleted"] is False
+        page.locator("#fStatus").select_option("Active")
+        page.wait_for_function("() => document.querySelectorAll('#rows tr').length === 2")
+
+        page.goto(BASE + "/html/products.html")
+        page.wait_for_function(
+            "() => document.querySelectorAll('#rows tr').length === 1 || "
+            "document.querySelector('#loadError').hidden === false"
+        )
+        assert page.locator("#loadError").is_hidden()
+        assert "Widget" in page.locator("#rows tr").inner_text()
+        page.locator('a[href="#add"]').click()
+        page.locator("#fName").fill("Test product")
+        page.locator("#fUnit").select_option("pc")
+        page.locator("#fPrice").fill("12.50")
+        page.locator("#fDate").fill("2021-01-01")
+        page.locator("#prodForm button[type=submit]").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2"
+        )
+        created_product = next(item for item in PRODUCTS if item["prodcode"] == "P00001")
+        created_price = next(item for item in PRICEHIST if item["prodcode"] == "P00001")
+        assert set(created_product) == {"prodcode", "description", "unit", "is_deleted", "stamp"}
+        assert set(created_price) == {"effdate", "prodcode", "unitprice", "is_deleted", "stamp"}
+        assert created_price["unitprice"] == 12.5
+
+        page.locator("#rows tr").filter(has_text="P00001").locator('a[href^="#view/"]').click()
+        page.locator('[data-edit-price="2021-01-01"]').click()
+        page.locator("#priceValue").fill("15.75")
+        page.locator("#priceForm button[type=submit]").click()
+        page.wait_for_function(
+            "() => document.querySelector('#detailView').innerText.includes('$15.75')"
+        )
+        assert created_price["unitprice"] == 15.75
+        page.locator('[data-delete-price="2021-01-01"]').click()
+        page.wait_for_selector('[data-restore-price="2021-01-01"]')
+        assert created_price["is_deleted"] is True
+        page.locator('[data-restore-price="2021-01-01"]').click()
+        page.wait_for_selector('[data-delete-price="2021-01-01"]')
+        assert created_price["is_deleted"] is False
+
+        page.locator("#detailView a[href^='#edit/']").click()
+        page.locator("#fName").fill("Test product updated")
+        page.locator("#fUnit").select_option("ea")
+        page.locator("#prodForm button[type=submit]").click()
+        page.wait_for_function("() => document.querySelector('#rows').innerText.includes('Test product updated')")
+        assert created_product["unit"] == "ea"
+        page.locator("#rows tr").filter(has_text="P00001").locator('a[href^="#view/"]').click()
+        page.locator("#deleteProduct").click()
+        page.locator("#confirmDeleteProduct").click()
+        page.wait_for_function(
+            "() => document.querySelector('#detailError').textContent.includes('active related records')"
+        )
+        page.locator('[data-delete-price="2021-01-01"]').click()
+        page.wait_for_selector('[data-restore-price="2021-01-01"]')
+        page.locator("#deleteProduct").click()
+        page.locator("#confirmDeleteProduct").click()
+        page.wait_for_function(
+            "() => location.hash === '#list' && document.querySelectorAll('#rows tr').length === 2"
+        )
+        assert created_product["is_deleted"] is True
+        page.locator('[data-restore-product="P00001"]').click()
+        page.wait_for_function(
+            "() => Array.from(document.querySelectorAll('#rows tr')).some(row => "
+            "row.innerText.includes('P00001') && row.cells[4].innerText === 'No')"
+        )
+        assert created_product["is_deleted"] is False
+        page.locator("#rows tr").filter(has_text="P00001").locator('a[href^="#view/"]').click()
+        page.locator('[data-restore-price="2021-01-01"]').click()
+        page.wait_for_selector('[data-delete-price="2021-01-01"]')
+        assert created_price["is_deleted"] is False
+
+        page.locator("#out").click()
+        page.wait_for_url("**/html/index.html#signin")
+        assert page.evaluate("() => !sessionStorage.getItem('hopeUser')")
+        assert page.evaluate("() => !Object.keys(sessionStorage).some(key => key.includes('auth-token'))")
+
+        page.locator("#siEmail").fill(EMAIL)
+        page.locator("#siPass").fill("WrongPass1!")
+        page.locator("#signinForm button[type=submit]").click()
+        page.wait_for_function(
+            "() => document.querySelector('#authError').textContent.includes('Invalid login credentials')"
+        )
+        assert page.locator("#dashboard.active").count() == 0
+        assert not errors, "Browser errors: " + "; ".join(errors)
+
+        print("PASS Supabase auth/profile, customer and product CRUD, price history archive/restore, session restore, and sign-out")
+        context.close()
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()

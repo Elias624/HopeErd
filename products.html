@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Products · Hope, Inc. ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/products.css">
+</head>
+<body class="app">
+  <aside class="sidebar">
+    <a class="brand light" href="index.html#dashboard"><span class="logo">H</span> Hope, Inc. ERP</a>
+    <small>MODULES</small>
+    <a href="index.html#dashboard">Dashboard</a>
+    <a href="customers.html">Customers</a>
+    <a href="products.html" class="on">Products</a>
+    <a href="departments.html">Human Resources</a>
+    <a href="sales.html">Sales</a>
+    <a class="soon">Reports</a>
+    <small>ADMINISTRATION</small>
+    <a class="soon">User Management</a>
+    <em>Product catalog</em>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div><small id="crumb">Products</small><b id="pageTitle">Products</b></div>
+      <div class="who"><span class="role" id="role"></span> <span id="uname"></span> <button class="btn btn-light" id="out">Sign out</button></div>
+    </header>
+
+    <main>
+      <div class="toast" id="toast" role="status"></div>
+
+      <!-- LIST -->
+      <section id="listView">
+        <div class="head">
+          <div><h2>Products</h2><p class="sub">Browse products and manage their effective-dated price history.</p></div>
+          <a class="btn btn-dark admin-only" href="#add">+ Add Product</a>
+        </div>
+        <div class="filters">
+          <input id="q" type="text" placeholder="Search description or product code…">
+          <select id="fUnitFilter"><option value="All">Unit: All</option><option value="pc">pc</option><option value="ea">ea</option><option value="mtr">mtr</option><option value="pkg">pkg</option><option value="ltr">ltr</option></select>
+          <select id="fStatus"><option value="All">Deleted: All</option><option value="Active">Deleted: No</option><option value="Deleted">Deleted: Yes</option></select>
+          <select id="fSort"><option value="az">Sort: Name A–Z</option><option value="za">Sort: Name Z–A</option><option value="lo">Sort: Price low–high</option><option value="hi">Sort: Price high–low</option></select>
+        </div>
+        <p class="count"><span id="countText"></span> <button class="link-btn" id="clear">Clear filters</button></p>
+        <div class="empty" id="loadError" role="alert" hidden>
+          <b>Product records unavailable</b>
+          <p id="loadErrorText"></p>
+          <button class="btn btn-light" id="retryProducts" type="button">Retry</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Description</th><th>Product code</th><th>Current price</th><th>Unit</th><th>Deleted</th><th>Stamp</th><th>Actions</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="empty" hidden><b id="emptyTitle">No products found</b><p>Try a different search or clear the filters.</p></div>
+      </section>
+
+      <!-- DETAILS (with price history) -->
+      <section id="detailView" hidden></section>
+
+      <!-- ADD / EDIT PRODUCT -->
+      <section id="formView" hidden>
+        <h2 id="formTitle"></h2>
+        <p class="sub" id="formSub"></p>
+        <form id="prodForm" class="panel" novalidate>
+          <p class="error summary" id="summary"></p>
+          <p class="error" id="saveError" role="alert"></p>
+          <h3>Product information</h3>
+          <label for="fName">Description *</label>
+          <input id="fName" type="text" maxlength="30" placeholder="Enter product description">
+          <p class="error" id="nameErr"></p>
+          <label>Product code</label><input id="fCode" type="text" disabled>
+          <small class="hint" id="codeHint"></small>
+          <label for="fUnit">Unit *</label>
+          <select id="fUnit"><option value="">Select unit</option><option value="pc">pc</option><option value="ea">ea</option><option value="mtr">mtr</option><option value="pkg">pkg</option><option value="ltr">ltr</option></select>
+          <p class="error" id="unitErr"></p>
+          <h3>Pricing</h3>
+          <div id="newPrice">
+            <small class="hint">Optional. You can also add prices later from the product’s price history.</small>
+            <div class="two">
+              <div><label for="fPrice">Initial unit price</label><input id="fPrice" type="number" step="0.01" min="0.01" placeholder="0.00"></div>
+              <div><label for="fDate">Effective date</label><input id="fDate" type="date"></div>
+            </div>
+            <p class="error" id="priceErr"></p>
+          </div>
+          <div id="editPrice" hidden><small class="hint">Prices are managed in the price history, not on this form.</small>
+            <p>Current price <b id="curPrice"></b> · <a class="link" id="manage" href="#">Manage price history</a></p></div>
+          <div class="actions">
+            <button class="btn btn-dark" type="submit">Save product</button>
+            <a class="btn btn-light" href="#list">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="../js/supabase.js"></script>
+  <script src="../js/audit.js"></script>
+  <script src="../js/products.js"></script>
+</body>
+</html>
