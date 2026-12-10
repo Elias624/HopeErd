@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Employees · Hope, Inc. ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="../css/employees.css">
+</head>
+<body class="app">
+  <aside class="sidebar">
+    <a class="brand light" href="index.html#dashboard"><span class="logo">H</span> Hope, Inc. ERP</a>
+    <small>MODULES</small>
+    <a href="index.html#dashboard">Dashboard</a>
+    <a href="customers.html">Customers</a>
+    <a href="products.html">Products</a>
+    <a href="departments.html" class="on">Human Resources</a>
+    <a href="sales.html">Sales</a>
+    <a class="soon">Reports</a>
+    <small>ADMINISTRATION</small>
+    <a class="soon">User Management</a>
+    <em>Prototype · sample data</em>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div><small id="crumb">Human Resources</small><b id="pageTitle">Employees</b></div>
+      <div class="who"><span class="role" id="role"></span> <span id="uname"></span> <button class="btn btn-light" id="out">Sign out</button></div>
+    </header>
+
+    <main>
+      <div class="toast" id="toast" role="status"></div>
+
+      <section id="listView">
+        <div class="head">
+          <div>
+            <h2>Human Resources</h2>
+            <p class="sub">Manage your people, departments, and roles in one place</p>
+          </div>
+        </div>
+        <nav class="hr-tabs" aria-label="Human Resources sections">
+          <a class="hr-tab active" href="employees.html">Employees</a>
+          <a class="hr-tab" href="departments.html">Departments</a>
+          <a class="hr-tab" href="jobs.html">Jobs</a>
+          <span class="hr-tab disabled">Jobs History</span>
+        </nav>
+
+        <div class="department-panel">
+          <div class="department-heading">
+            <div class="department-label"><h3>Employees</h3><span class="department-total" id="totalCount">0</span></div>
+            <a class="btn btn-dark admin-only" href="#add">+ Add Employee</a>
+          </div>
+          <label for="q">Search Employees</label>
+          <div class="filters">
+            <input id="q" type="text" placeholder="Search employee name or number…">
+            <select id="fStatus"><option value="All">Status: All</option><option value="Active">Status: Active</option><option value="Inactive">Status: Inactive</option><option value="Deleted">Status: Deleted</option></select>
+            <select id="fSort"><option value="az">Sort: Name A–Z</option><option value="za">Sort: Name Z–A</option><option value="no">Sort: Employee No</option><option value="hire">Sort: Hire Date (newest)</option></select>
+          </div>
+          <p class="count"><span id="countText"></span> <button class="link-btn" id="clear">Clear filters</button></p>
+          <div class="table-wrap">
+            <table class="employee-table">
+              <thead><tr><th>Employee No</th><th>Employee name</th><th>Gender</th><th>Hire date</th><th>Separation date</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="empty" id="empty" hidden><b id="emptyTitle">No employees found</b><p>Try a different search or clear the filters.</p></div>
+        </div>
+      </section>
+
+      <section id="detailView" hidden></section>
+
+      <section id="formView" hidden>
+        <a class="back" href="#list">← Back to employees</a>
+        <h2 id="formTitle"></h2>
+        <p class="sub" id="formSub"></p>
+        <form id="employeeForm" class="panel employee-form" novalidate>
+          <h3>Employee information</h3>
+          <p class="error summary" id="summary"></p>
+          <label for="fNo">Employee No</label>
+          <input id="fNo" type="text" disabled>
+          <small class="hint" id="noHint">Auto-generated and incremented on save</small>
+          <div class="two">
+            <div>
+              <label for="fFirst">First name *</label>
+              <input id="fFirst" type="text" placeholder="Enter first name">
+              <p class="error" id="firstErr"></p>
+            </div>
+            <div>
+              <label for="fLast">Last name *</label>
+              <input id="fLast" type="text" placeholder="Enter last name">
+              <p class="error" id="lastErr"></p>
+            </div>
+          </div>
+          <label for="fGender">Gender</label>
+          <select id="fGender"><option value="">Select gender</option><option value="F">Female</option><option value="M">Male</option></select>
+          <div class="two">
+            <div><label for="fBirth">Birth date</label><input id="fBirth" type="date"></div>
+            <div><label for="fHire">Hire date *</label><input id="fHire" type="date"><p class="error" id="hireErr"></p></div>
+          </div>
+          <label for="fSeparation">Separation date</label>
+          <input id="fSeparation" type="date">
+          <p class="error" id="separationErr"></p>
+          <small class="hint">Leave blank for an active employee. A separation date marks the employee Inactive.</small>
+          <div class="actions">
+            <button class="btn btn-dark" type="submit">Save employee</button>
+            <a class="btn btn-light" href="#list">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="../js/supabase.js"></script>
+  <script src="../js/audit.js"></script>
+  <script src="../js/employees.js"></script>
+</body>
+</html>
