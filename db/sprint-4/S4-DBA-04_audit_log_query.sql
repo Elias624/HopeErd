@@ -34,3 +34,12 @@ LANGUAGE sql STABLE AS $$
      ORDER BY a.audit_id DESC
      LIMIT p_limit OFFSET p_offset;
 $$;
+
+CREATE INDEX IF NOT EXISTS ix_audit_log_table_key ON audit_log (table_name, record_key);
+CREATE INDEX IF NOT EXISTS ix_audit_log_action_at ON audit_log (action_at);
+
+-- Usage
+SELECT audit_id, table_name, action, record_key, action_by, total_rows
+  FROM audit_log_search(p_limit => 5);
+SELECT audit_id, record_key, action
+  FROM audit_log_search(p_table => 'customer', p_action => 'ADD', p_limit => 5);
