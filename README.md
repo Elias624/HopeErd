@@ -150,3 +150,22 @@ The database cannot verify the id by itself: your backend must be the only thing
 - **permission denied to create extension "pgcrypto"**: run once as a superuser:
   `psql -U postgres -d hope_erp -c "CREATE EXTENSION pgcrypto;"`
 - **A migration failed**: it was rolled back. Fix it (only if it hasn't been merged) and re-run.
+
+
+## Rebuild everything from the repo (S4-DBA-06)
+On a new, empty database:
+```
+python db/sprint-4/S4-DBA-06_rebuild_check.py
+```
+It runs the 6 migrations, then every Sprint 2-4 script in `db/` in order, runs the delete-rule tests,
+and checks that the three sales reports agree on the grand total.
+
+## Website (static, deployed on Vercel)
+All pages live in `html/`, scripts in `js/`, styles in `css/`. Open `html/index.html` with Live Server.
+`vercel.json` deploys it as a static site and sends `/` to `/html/index.html`; `.vercelignore` keeps the
+Python and SQL tooling out of the deployment.
+
+| Page | What it does |
+|------|--------------|
+| `users.html` | User Management: approve pending accounts, add/edit, block/unblock, designate admins, Rights dialog |
+| `reports.html` | The seven reports with date range, Top N, per-report rights and Print / Save as PDF |
