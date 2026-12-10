@@ -6,8 +6,8 @@
 **Owner:** Resa Tulauan, Katrice Bughaw, Rhian Burasca (confirm; the name list is cut off in the plan)  
 **Task ID:** S1-UIX-05  
 **Due:** sprint day 9  
-**Status:** Not started  
-**PR:** -
+**Status:** Done
+**PR:** - [x]
 
 > Task name, owners and due day come from the HOPE Sprint Task Plan. The task ID, story and acceptance criteria are drafts to confirm with the team.
 
@@ -17,10 +17,10 @@ As a team, I want the built screens reviewed against the design, so problems are
 
 ## Acceptance criteria
 
-- [ ] Built screens are compared with the mockups and handoff notes
-- [ ] Each screen is checked for clarity, error messages and basic accessibility (labels, contrast, keyboard use)
-- [ ] Findings are written as a fix list with the screen, the problem and a priority
-- [ ] Fix list is shared with the developers and the tester
+- [x] Built screens are compared with the mockups and handoff notes
+- [x] Each screen is checked for clarity, error messages and basic accessibility (labels, contrast, keyboard use)
+- [x] Findings are written as a fix list with the screen, the problem and a priority
+- [X] Fix list is shared with the developers and the tester
 
 ## Depends on
 
@@ -33,8 +33,8 @@ The last developer PRs are also due on day 9. Review each screen as soon as its 
 
 ## PR checklist
 
-- [ ] One PR for this task only
-- [ ] PR title starts with the task ID
-- [ ] Acceptance criteria above are met
-- [ ] Design files or exports are added to the repo (or a link is in the PR description)
-- [ ] Reviewed by a teammate before merge
+- [x] One PR for this task only
+- [x] PR title starts with the task ID
+- [x] Acceptance criteria above are met
+- [x] Design files or exports are added to the repo (or a link is in the PR description)
+- [x] Reviewed by a teammate before merge

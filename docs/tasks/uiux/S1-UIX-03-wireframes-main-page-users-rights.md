@@ -6,8 +6,8 @@
 **Owner:** Resa Tulauan, Katrice Bughaw, Rhian Burasca (confirm; the name list is cut off in the plan)  
 **Task ID:** S1-UIX-03  
 **Due:** sprint day 4  
-**Status:** Not started  
-**PR:** -
+**Status:** Done
+**PR:** - [x]
 
 > Task name, owners and due day come from the HOPE Sprint Task Plan. The task ID, story and acceptance criteria are drafts to confirm with the team.
 
@@ -17,10 +17,10 @@ As an admin, I want clear screens to manage users and rights, so I can give acce
 
 ## Acceptance criteria
 
-- [ ] Wireframe of the main page with sidebar and module tiles, shown for different roles
-- [ ] Wireframe of the User Management list with Add, Edit, Block/Unblock and approval actions
-- [ ] Wireframe of the Rights dialog with modules and per-action rights
-- [ ] Wireframes use the components from S1-UIX-01
+- [x] Wireframe of the main page with sidebar and module tiles, shown for different roles
+- [x] Wireframe of the User Management list with Add, Edit, Block/Unblock and approval actions
+- [x] Wireframe of the Rights dialog with modules and per-action rights
+- [x] Wireframes use the components from S1-UIX-01
 
 ## Depends on
 
@@ -32,8 +32,8 @@ Feeds S1-DEV-05 and S1-DEV-06 (day 8) and S1-DEV-07 and S1-DEV-08 (day 9).
 
 ## PR checklist
 
-- [ ] One PR for this task only
-- [ ] PR title starts with the task ID
-- [ ] Acceptance criteria above are met
-- [ ] Design files or exports are added to the repo (or a link is in the PR description)
-- [ ] Reviewed by a teammate before merge
+- [x] One PR for this task only
+- [x] PR title starts with the task ID
+- [x] Acceptance criteria above are met
+- [x] Design files or exports are added to the repo (or a link is in the PR description)
+- [x] Reviewed by a teammate before merge

@@ -6,8 +6,8 @@
 **Owner:** Resa Tulauan, Katrice Bughaw, Rhian Burasca (confirm; the name list is cut off in the plan)  
 **Task ID:** S1-UIX-01  
 **Due:** sprint day 2  
-**Status:** Not started  
-**PR:** -
+**Status:** Done
+**PR:** - [x]
 
 > Task name, owners and due day come from the HOPE Sprint Task Plan. The task ID, story and acceptance criteria are drafts to confirm with the team.
 
@@ -17,10 +17,10 @@ As a designer and developer, I want one shared design system, so every screen lo
 
 ## Acceptance criteria
 
-- [ ] Color palette defined, including states (hover, disabled, error, success)
-- [ ] Typography scale defined (headings, body, labels)
-- [ ] Core components designed: buttons, inputs, form fields, tables, dialogs, sidebar, module tile, alerts
-- [ ] Design system is shared with the team (link or exported file in the repo docs)
+- [x] Color palette defined, including states (hover, disabled, error, success)
+- [x] Typography scale defined (headings, body, labels)
+- [x] Core components designed: buttons, inputs, form fields, tables, dialogs, sidebar, module tile, alerts
+- [x] Design system is shared with the team (link or exported file in the repo docs)
 
 ## Depends on
 
@@ -32,8 +32,8 @@ All later wireframes and mockups reuse these components. The developers use them
 
 ## PR checklist
 
-- [ ] One PR for this task only
-- [ ] PR title starts with the task ID
-- [ ] Acceptance criteria above are met
-- [ ] Design files or exports are added to the repo (or a link is in the PR description)
-- [ ] Reviewed by a teammate before merge
+- [x] One PR for this task only
+- [x] PR title starts with the task ID
+- [x] Acceptance criteria above are met
+- [x] Design files or exports are added to the repo (or a link is in the PR description)
+- [x] Reviewed by a teammate before merge
