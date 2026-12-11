@@ -1,10 +1,10 @@
 # Hope, Inc. ERP
 
-A web-based ERP (Enterprise Resource Planning) system for **Hope, Inc.**, a company that sells
-computer products. It brings the company's customers, products and prices, employees, departments,
-jobs, and sales into one place, with role-based access and a full audit trail. The project was
-built by a five-person Scrum team over 4 two-week sprints.
+Hope, Inc. ERP is a web-based Enterprise Resource Planning system built for Hope, Inc., a company that sells computer products such as hard drives, keyboards, mice, laptops and printers. Before this system, the company's records lived in separate places. The ERP brings them together in one website: customers and their payment terms, the product catalog and its price history, employees and their job history, departments, job positions, and sales transactions with their line items and payments. Staff can search, add, edit, archive and restore records from any browser, and every module reads from and writes to the same shared database, so everyone works from the same up-to-date information.
 
+The system is designed to keep company data safe and traceable. Every user signs in with an account created by an administrator, and what they can do depends on their role: a User can view records, an Admin can also add, edit, archive and restore them, and a Superadmin has full access, including the Audit Log. Records are never permanently deleted. Deleting a record archives it so it can be restored later, and the database refuses to archive a record that other active records still depend on, such as a product that appears in a sale. Every change is stamped with who made it and when, and the full before-and-after history is kept in an audit log that cannot be edited.
+
+The project was built by a five-person Scrum team over four two-week sprints. Each sprint started with planning, had a mid-sprint check, and ended with a review and a retrospective. Each member owned one role: Scrum Master, Developer, Database Administrator, Tester, or UI/UX Designer. The front end is a static HTML, CSS and JavaScript site deployed on Vercel. It uses Supabase for sign-in and data storage, and the database is PostgreSQL, built from HopeDB, the course's sample company database. All database changes are kept as numbered migration files, so any team member can rebuild the exact same database from scratch, and the team checked every sprint's work with written test cases, a permission matrix, and automated smoke and regression tests.
 ## Team members
 
 | Member | Role |
