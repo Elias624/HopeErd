@@ -1,0 +1,10 @@
+# Python/database tooling is for local use only, not the website
+*.py
+requirements.txt
+pyproject.toml
+migrations/
+db/
+tests/
+*.sql
+.env
+.env.example
